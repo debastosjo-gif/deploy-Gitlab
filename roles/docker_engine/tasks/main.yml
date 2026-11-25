@@ -1,0 +1,10 @@
+---
+- name: Preparation du depot Docker
+  ansible.builtin.import_tasks: repository.yml
+  tags: [repository]
+- name: Recherche des versions disponibles
+  ansible.builtin.import_tasks: versions.yml
+  tags: [versions, never]
+- name: Installation de Docker Engine
+  ansible.builtin.import_tasks: install.yml
+  tags: [install]

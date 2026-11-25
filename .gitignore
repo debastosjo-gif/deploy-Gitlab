@@ -1,0 +1,11 @@
+.vagrant/
+*.retry
+*.bak
+*.erreur
+*.pem
+*.key
+**/controller.pub
+.env
+.env.*
+!.env.example
+__pycache__/

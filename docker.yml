@@ -1,0 +1,7 @@
+---
+- name: Gestion de Docker Engine
+  hosts: gitlab_servers
+  become: true
+  gather_facts: true
+  roles:
+    - docker_engine

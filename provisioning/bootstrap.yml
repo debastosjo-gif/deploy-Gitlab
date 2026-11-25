@@ -1,0 +1,49 @@
+---
+- name: Bootstrap automatique du serveur Debian
+  hosts: all
+  become: true
+  vars_files:
+    - vars/bootstrap.yml
+  tasks:
+    - name: Installer les prerequis
+      ansible.builtin.apt:
+        name: "{{ bootstrap_packages }}"
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+    - name: Creer le compte Ansible
+      ansible.builtin.user:
+        name: "{{ bootstrap_user }}"
+        shell: "{{ bootstrap_shell }}"
+        home: "{{ bootstrap_home }}"
+        create_home: true
+        state: present
+    - name: Configurer sudo
+      ansible.builtin.copy:
+        content: "{{ bootstrap_user }} ALL=(ALL:ALL) NOPASSWD: ALL\n"
+        dest: "{{ bootstrap_sudoers_file }}"
+        owner: root
+        group: root
+        mode: '0440'
+        validate: 'visudo -cf %s'
+    - name: Creer le repertoire SSH
+      ansible.builtin.file:
+        path: "{{ bootstrap_home }}/.ssh"
+        state: directory
+        owner: "{{ bootstrap_user }}"
+        group: "{{ bootstrap_user }}"
+        mode: '0700'
+    - name: Injecter la cle publique du controleur
+      ansible.builtin.lineinfile:
+        path: "{{ bootstrap_home }}/.ssh/authorized_keys"
+        line: "{{ lookup('file', playbook_dir + '/files/' + bootstrap_public_key_file) }}"
+        create: true
+        owner: "{{ bootstrap_user }}"
+        group: "{{ bootstrap_user }}"
+        mode: '0600'
+        state: present
+    - name: Activer SSH
+      ansible.builtin.service:
+        name: "{{ bootstrap_ssh_service }}"
+        state: started
+        enabled: true

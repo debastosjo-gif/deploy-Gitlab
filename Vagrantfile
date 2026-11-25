@@ -1,0 +1,29 @@
+require "yaml"
+settings = YAML.load_file(File.join(__dir__, "infra.yml"))
+Vagrant.configure("2") do |config|
+  config.vm.box = settings.fetch("box")
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+  config.ssh.insert_key = true
+  config.vm.define "debian1" do |vm|
+    c = settings.fetch("controller")
+    vm.vm.hostname = c.fetch("hostname")
+    vm.vm.provider :libvirt do |libvirt|
+      libvirt.memory = c.fetch("memory")
+      libvirt.cpus = c.fetch("cpus")
+    end
+    vm.vm.provision "shell", path: "provisioning/controller.sh"
+  end
+  config.vm.define "gitlab" do |vm|
+    g = settings.fetch("gitlab")
+    vm.vm.hostname = g.fetch("hostname")
+    vm.vm.provider :libvirt do |libvirt|
+      libvirt.memory = g.fetch("memory")
+      libvirt.cpus = g.fetch("cpus")
+      libvirt.machine_virtual_size = g.fetch("disk")
+    end
+    vm.vm.provision "ansible" do |ansible|
+      ansible.playbook = "provisioning/bootstrap.yml"
+      ansible.limit = "gitlab"
+    end
+  end
+end

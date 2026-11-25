@@ -1,0 +1,26 @@
+---
+- name: Installer les dependances
+  ansible.builtin.apt:
+    name: "{{ docker_dependencies }}"
+    state: "{{ docker_packages_state }}"
+    update_cache: true
+    cache_valid_time: "{{ docker_apt_cache_valid_time }}"
+- name: Creer le repertoire des cles GPG
+  ansible.builtin.file:
+    path: "{{ docker_keyring_directory }}"
+    state: directory
+    mode: "{{ docker_directory_mode }}"
+- name: Recuperer la cle GPG Docker
+  ansible.builtin.get_url:
+    url: "{{ docker_gpg_url }}"
+    dest: "{{ docker_gpg_key }}"
+    mode: "{{ docker_file_mode }}"
+- name: Configurer le depot Docker
+  ansible.builtin.template:
+    src: docker.sources.j2
+    dest: "{{ docker_repository_file }}"
+    mode: "{{ docker_file_mode }}"
+  register: docker_repository_result
+- name: Actualiser le cache APT
+  ansible.builtin.apt:
+    update_cache: true

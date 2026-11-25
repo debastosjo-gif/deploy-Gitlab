@@ -1,0 +1,50 @@
+---
+- name: Verifier que toutes les versions sont renseignees
+  ansible.builtin.assert:
+    that:
+      - docker_engine_version | length > 0
+      - docker_cli_version | length > 0
+      - docker_containerd_version | length > 0
+      - docker_buildx_version | length > 0
+      - docker_compose_version | length > 0
+    fail_msg: Toutes les versions Docker doivent etre renseignees.
+- name: Simuler installation des versions selectionnees
+  ansible.builtin.command:
+    argv: "{{ ['apt-get', '--simulate', 'install'] + docker_packages }}"
+  register: docker_install_simulation
+  changed_when: false
+- name: Afficher le resultat de la simulation
+  ansible.builtin.debug:
+    var: docker_install_simulation.stdout_lines
+- name: Installer les versions Docker selectionnees
+  ansible.builtin.apt:
+    name: "{{ docker_packages }}"
+    state: "{{ docker_packages_state }}"
+- name: Verrouiller les paquets Docker
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: hold
+  loop: "{{ docker_package_names }}"
+  when: docker_hold_packages | bool
+- name: Creer le repertoire de configuration Docker
+  ansible.builtin.file:
+    path: "{{ docker_config_directory }}"
+    state: directory
+    mode: "{{ docker_directory_mode }}"
+- name: Configurer le daemon Docker
+  ansible.builtin.template:
+    src: daemon.json.j2
+    dest: "{{ docker_config_file }}"
+    mode: "{{ docker_file_mode }}"
+  notify: Restart Docker
+- name: Configurer le service Docker
+  ansible.builtin.service:
+    name: "{{ docker_service_name }}"
+    state: "{{ docker_service_state }}"
+    enabled: "{{ docker_service_enabled }}"
+- name: Configurer les utilisateurs autorises
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: "{{ docker_group }}"
+    append: true
+  loop: "{{ docker_users }}"

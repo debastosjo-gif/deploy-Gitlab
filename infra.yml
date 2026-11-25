@@ -1,0 +1,11 @@
+---
+box: debian/trixie64
+controller:
+  hostname: debian1
+  memory: 1024
+  cpus: 1
+gitlab:
+  hostname: gitlab
+  memory: 8192
+  cpus: 4
+  disk: 100

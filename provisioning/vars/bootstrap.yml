@@ -1,0 +1,8 @@
+---
+bootstrap_user: ansible
+bootstrap_shell: /bin/bash
+bootstrap_home: "/home/{{ bootstrap_user }}"
+bootstrap_packages: [python3, sudo, openssh-server, gnupg, ca-certificates]
+bootstrap_ssh_service: ssh
+bootstrap_public_key_file: controller.pub
+bootstrap_sudoers_file: /etc/sudoers.d/90-ansible

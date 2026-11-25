@@ -1,0 +1,58 @@
+---
+docker_edition: ce
+docker_dependencies:
+  - ca-certificates
+  - curl
+  - gnupg
+docker_engine_package: "docker-{{ docker_edition }}"
+docker_cli_package: "docker-{{ docker_edition }}-cli"
+docker_containerd_package: containerd.io
+docker_buildx_package: docker-buildx-plugin
+docker_compose_package: docker-compose-plugin
+docker_engine_version: ""
+docker_cli_version: "{{ docker_engine_version }}"
+docker_containerd_version: ""
+docker_buildx_version: ""
+docker_compose_version: ""
+docker_package_names:
+  - "{{ docker_engine_package }}"
+  - "{{ docker_cli_package }}"
+  - "{{ docker_containerd_package }}"
+  - "{{ docker_buildx_package }}"
+  - "{{ docker_compose_package }}"
+docker_packages:
+  - "{{ docker_engine_package }}={{ docker_engine_version }}"
+  - "{{ docker_cli_package }}={{ docker_cli_version }}"
+  - "{{ docker_containerd_package }}={{ docker_containerd_version }}"
+  - "{{ docker_buildx_package }}={{ docker_buildx_version }}"
+  - "{{ docker_compose_package }}={{ docker_compose_version }}"
+docker_packages_state: present
+docker_hold_packages: true
+docker_repository_url: "https://download.docker.com/linux/{{ ansible_facts['distribution'] | lower }}"
+docker_repository_channel: stable
+docker_repository_release: "{{ ansible_facts['distribution_release'] }}"
+docker_repository_file: /etc/apt/sources.list.d/docker.sources
+docker_architecture_mapping:
+  x86_64: amd64
+  aarch64: arm64
+  armv7l: armhf
+docker_architecture: "{{ docker_architecture_mapping[ansible_facts['architecture']] }}"
+docker_keyring_directory: /etc/apt/keyrings
+docker_gpg_url: "{{ docker_repository_url }}/gpg"
+docker_gpg_key: "{{ docker_keyring_directory }}/docker.asc"
+docker_service_name: docker
+docker_service_state: started
+docker_service_enabled: true
+docker_apt_cache_valid_time: 3600
+docker_directory_mode: "0755"
+docker_file_mode: "0644"
+docker_config_directory: /etc/docker
+docker_config_file: "{{ docker_config_directory }}/daemon.json"
+docker_daemon_config:
+  log-driver: json-file
+  log-opts:
+    max-size: "10m"
+    max-file: "3"
+  live-restore: true
+docker_group: docker
+docker_users: []

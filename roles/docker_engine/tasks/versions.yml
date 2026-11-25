@@ -1,0 +1,15 @@
+---
+- name: Rechercher les versions disponibles
+  ansible.builtin.command:
+    argv: [apt-cache, madison, "{{ item }}"]
+  loop: "{{ docker_package_names }}"
+  register: docker_available_versions
+  changed_when: false
+- name: Afficher les versions disponibles
+  ansible.builtin.debug:
+    msg:
+      paquet: "{{ item.item }}"
+      versions: "{{ item.stdout_lines }}"
+  loop: "{{ docker_available_versions.results }}"
+  loop_control:
+    label: "{{ item.item }}"
