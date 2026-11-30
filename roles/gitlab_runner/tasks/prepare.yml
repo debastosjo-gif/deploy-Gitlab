@@ -1,0 +1,32 @@
+---
+- name: Verifier le tag et le digest du Runner
+  ansible.builtin.assert:
+    that:
+      - runner_version is match(runner_version_pattern)
+      - runner_image_digest is match('^sha256:[a-f0-9]{64}$')
+    fail_msg: "Un tag stable et un digest SHA256 sont obligatoires."
+- name: Creer les repertoires persistants
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ runner_owner }}"
+    group: "{{ runner_group }}"
+    mode: "{{ runner_directory_mode }}"
+  loop: "{{ runner_directories }}"
+- name: Generer le fichier Docker Compose
+  ansible.builtin.template:
+    src: "{{ runner_compose_template }}"
+    dest: "{{ runner_compose_path }}"
+    owner: "{{ runner_owner }}"
+    group: "{{ runner_group }}"
+    mode: "{{ runner_file_mode }}"
+- name: Valider le fichier Docker Compose
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - "{{ runner_compose_path }}"
+      - config
+      - --quiet
+  changed_when: false

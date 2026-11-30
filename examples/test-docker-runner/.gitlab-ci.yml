@@ -1,0 +1,36 @@
+---
+stages:
+  - test
+  - build
+  - validate
+
+default:
+  tags:
+    - docker
+
+test-environment:
+  stage: test
+  script:
+    - echo "Verification de notre environnement CI/CD"
+    - cat /etc/os-release
+    - uname -a
+    - free -m
+    - hostname
+
+build-artifact:
+  stage: build
+  script:
+    - mkdir -p build
+    - echo "Pipeline GitLab execute avec succes" > build/result.txt
+    - date >> build/result.txt
+  artifacts:
+    paths:
+      - build/
+    expire_in: 1 day
+
+validate-artifact:
+  stage: validate
+  script:
+    - test -f build/result.txt
+    - cat build/result.txt
+    - echo "Validation terminee"

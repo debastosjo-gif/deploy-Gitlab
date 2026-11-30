@@ -9,3 +9,12 @@ docker_hold_packages: true
 # GitLab CE : tag et digest selectionnes
 gitlab_version: "19.6.2-ce.0"
 gitlab_image_digest: "sha256:926ff73d53698c1e3724e65a8be5cc980bd18104f87db6d8d461c6f7a84d7bba"
+
+# GitLab Runner
+runner_version: "alpine-v19.6.1"
+runner_image_digest: "sha256:36b7195e25d9d80838dcb1f78e672d57f882fc5054d5ca148c903ec6f3bb9691"
+
+# Image de build
+runner_job_image_version: "3.24.4"
+runner_job_image_digest: "sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf"
+runner_job_image: "{{ runner_registry }}/{{ runner_job_image_repository }}:{{ runner_job_image_version }}@{{ runner_job_image_digest }}"

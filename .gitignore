@@ -9,3 +9,6 @@
 .env.*
 !.env.example
 __pycache__/
+
+/secrets/
+**/config.toml

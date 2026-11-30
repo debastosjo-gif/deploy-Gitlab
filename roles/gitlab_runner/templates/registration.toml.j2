@@ -1,0 +1,13 @@
+[[runners]]
+  limit = {{ runner_job_limit }}
+
+  [runners.docker]
+    image = "{{ runner_job_image }}"
+    privileged = {{ runner_privileged | lower }}
+    cpus = "{{ runner_job_cpus }}"
+    memory = "{{ runner_job_memory }}"
+    service_cpus = "{{ runner_service_cpus }}"
+    service_memory = "{{ runner_service_memory }}"
+    services_limit = {{ runner_service_limit }}
+    pull_policy = "{{ runner_pull_policy }}"
+    volumes = ["{{ runner_cache_volume }}"]

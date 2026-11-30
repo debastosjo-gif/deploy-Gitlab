@@ -1,0 +1,25 @@
+---
+- name: Decouverte des versions GitLab Runner
+  ansible.builtin.import_tasks: versions.yml
+  tags:
+    - versions
+    - never
+- name: Decouverte des images de build
+  ansible.builtin.import_tasks: job_versions.yml
+  tags:
+    - job_versions
+    - never
+- name: Preparation du deploiement Runner
+  ansible.builtin.import_tasks: prepare.yml
+  tags:
+    - prepare
+    - deploy
+- name: Deploiement GitLab Runner
+  ansible.builtin.import_tasks: deploy.yml
+  tags:
+    - deploy
+- name: Enregistrement GitLab Runner
+  ansible.builtin.import_tasks: register.yml
+  tags:
+    - register
+    - never

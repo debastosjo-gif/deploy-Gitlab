@@ -1,0 +1,7 @@
+---
+- name: Gestion de GitLab Runner
+  hosts: gitlab_servers
+  become: true
+  gather_facts: true
+  roles:
+    - gitlab_runner

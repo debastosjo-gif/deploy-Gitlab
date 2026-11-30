@@ -2,7 +2,7 @@
 
 > Formation Administrateur DevOps | AFPA | Debian 13 Trixie · KVM/libvirt · Ansible · Docker Engine
 
-**État : infrastructure, Docker Engine et GitLab CE validés dans le TP original ; idempotence des tags install et deploy confirmée.**
+**État : Docker Engine, GitLab CE et GitLab Runner déployés et idempotence des déploiements confirmée ; premier pipeline GitLab CI réussi. Idempotence de l'enregistrement et limites cgroups à vérifier.**
 
 ## Objectif
 
@@ -19,6 +19,9 @@ flowchart TD
   C -->|SSH + sudo| D
   D --> E[Docker Engine + Compose]
   E --> F[GitLab CE 19.6.2]
+  E --> G[GitLab Runner 19.6.1]
+  F <-->|HTTP| G
+  G --> H[Jobs Docker - Alpine 3.24.4]
 ```
 
 | Machine | RAM | vCPU | Fonction |
@@ -37,6 +40,7 @@ lab-gitlab/
 ├── ansible.cfg
 ├── docker.yml
 ├── gitlab.yml
+├── gitlab-runner.yml
 ├── requirements.yml
 ├── provisioning/
 │   ├── controller.sh
@@ -55,10 +59,15 @@ lab-gitlab/
 │   │   ├── tasks/{main,repository,versions,install}.yml
 │   │   ├── handlers/main.yml
 │   │   └── templates/{docker.sources,daemon.json}.j2
-│   └── gitlab/
+│   ├── gitlab/
+│   │   ├── defaults/main.yml
+│   │   ├── tasks/{main,versions,prepare,deploy,verify}.yml
+│   │   └── templates/compose.yml.j2
+│   └── gitlab_runner/
 │       ├── defaults/main.yml
-│       ├── tasks/{main,versions,prepare,deploy,verify}.yml
-│       └── templates/compose.yml.j2
+│       ├── tasks/{main,versions,job_versions,prepare,deploy,register}.yml
+│       └── templates/{compose.yml,registration.toml}.j2
+├── examples/test-docker-runner/.gitlab-ci.yml
 └── docs/validation.md
 ```
 
@@ -89,7 +98,7 @@ Pour un contrôleur existant, ne pas régénérer sa clé : récupérer sa clé 
 Depuis l'hôte, toujours à la racine :
 
 ```bash
-tar -czf /tmp/lab-gitlab-controller.tar.gz ansible.cfg docker.yml gitlab.yml requirements.yml inventory roles docs
+tar -czf /tmp/lab-gitlab-controller.tar.gz ansible.cfg docker.yml gitlab.yml gitlab-runner.yml requirements.yml inventory roles docs examples
 vagrant upload /tmp/lab-gitlab-controller.tar.gz /tmp/lab-gitlab-controller.tar.gz debian1
 vagrant ssh debian1
 sudo -iu ansible
@@ -180,9 +189,45 @@ Accès : http://ADRESSE_IP_DE_GITLAB:8929. Compte initial root ; récupérer le 
 
 Tests restants : clone/push SSH et test de restauration.
 
+## 6. Déploiement et enregistrement GitLab Runner
+
+```bash
+ansible-playbook gitlab-runner.yml --syntax-check
+ansible-playbook gitlab-runner.yml --tags versions
+ansible-playbook gitlab-runner.yml --tags job_versions
+ansible-playbook gitlab-runner.yml --tags prepare
+ansible-playbook gitlab-runner.yml --tags deploy
+```
+
+Runner Alpine 19.6.1 et image de job Alpine 3.24.4 : tags et digests explicites dans les variables du groupe. Stack indépendante sous /opt/gitlab-runner. Deuxième déploiement observé : ok=7 changed=0 failed=0 ; actions Compose vides.
+
+Créer un Runner dans GitLab (instance pour le TP, projet recommandé pour limiter le périmètre), avec le tag docker et un timeout de 600 secondes. N'autoriser que des projets de confiance. Récupérer un nouveau token d'authentification sans le partager. Sur le contrôleur :
+
+```bash
+mkdir -p secrets
+chmod 700 secrets
+EDITOR=nano ansible-vault create secrets/gitlab_runner.yml
+chmod 600 secrets/gitlab_runner.yml
+ansible-playbook gitlab-runner.yml --tags register --ask-vault-pass -e @secrets/gitlab_runner.yml
+```
+
+Dans le Vault, définir runner_auth_token avec le token réel. Ne jamais versionner le Vault local, le mot de passe, ni le config.toml généré. L'enregistrement utilise un template TOML et évite de réenregistrer si une section runners existe déjà ; il ne réconcilie pas automatiquement les paramètres de chaque Runner existant. La seconde exécution du tag register reste à valider. no_log protège les sorties Ansible, pas les arguments du processus ni le token stocké sur la cible. Permissions 0600 et HTTP uniquement dans le lab ; HTTPS requis en production.
+
+Le Runner manager monte le socket Docker (accès équivalent à root) mais pas les jobs ; executor Docker non privilégié, concurrence 1, limite par Runner 1, CPU job 1, RAM job 512 Mio, service 0,5 CPU et 256 Mio, un service maximum. Limites configurées mais contrôle cgroups en cours. Les images de job peuvent être remplacées par un pipeline ; le helper est sélectionné par le Runner selon sa version, pas verrouillé par digest dans ce rôle. Isoler les runners de production sur des hôtes dédiés.
+
+## 7. Premier pipeline CI
+
+Copier [le pipeline de test](examples/test-docker-runner/.gitlab-ci.yml) à la racine d'un projet GitLab autorisé à utiliser le Runner. Le commit déclenche les stages test, build et validate. L'image par défaut du Runner est volontairement utilisée. Pipeline #1 Passed ; premier job 22 secondes, aucune attente, image et digest confirmés. Le pipeline d'exemple n'est pas un workflow GitHub Actions et ne réalise pas de déploiement continu.
+
+## 8. Incident mémoire et contrôles restants
+
+Le 30 novembre, l'OOM killer de l'hôte Arch a tué QEMU hébergeant GitLab (environ 8 Gio RSS anonyme). La VM a redémarré et le contrôle HTTP a réussi. Un swap de 8 Gio a été proposé ; son activation n'a pas été attestée par une sortie swapon. Vérifier la mémoire et le swap de l'hôte avant de lancer des jobs. Le swap ne garantit pas l'absence d'OOM.
+
+Restent à confirmer : second enregistrement sans changement, memory.max et cpu.max dans un job, clone/push SSH et restauration. Voir [validation](docs/validation.md).
+
 ## Provenance
 
-Projet reconstruit depuis les playbooks et sorties terminal partagés pendant le TP. Les rôles Docker et GitLab reprennent les tâches partagées (correctif HTTP inclus) ; `infra.yml`, le Vagrantfile autonome et le script de préparation du contrôleur sont des adaptations de portabilité, non exécutées sur le laboratoire original. Pas de copie directe du système de fichiers de debian1.
+Projet reconstruit depuis les playbooks et sorties terminal partagés pendant le TP. Les rôles Docker, GitLab et GitLab Runner reprennent les tâches partagées (correctif HTTP inclus) ; `infra.yml`, le Vagrantfile autonome et le script de préparation du contrôleur sont des adaptations de portabilité, non exécutées sur le laboratoire original. Pas de copie directe du système de fichiers de debian1.
 
 ## Références
 

@@ -1,0 +1,86 @@
+---
+- name: Verifier les variables d'enregistrement
+  ansible.builtin.assert:
+    that:
+      - runner_auth_token is defined
+      - runner_auth_token is match('^glrt-')
+      - runner_job_image_digest is match('^sha256:[a-f0-9]{64}$')
+      - runner_job_image_version is match(runner_job_image_pattern)
+  no_log: true
+- name: Verifier la presence du fichier de configuration
+  ansible.builtin.stat:
+    path: "{{ runner_config_path }}"
+  register: runner_config_stat
+- name: Rechercher un Runner deja configure
+  ansible.builtin.command:
+    argv:
+      - grep
+      - -c
+      - '^\[\[runners\]\]'
+      - "{{ runner_config_path }}"
+  register: runner_registered
+  changed_when: false
+  failed_when: runner_registered.rc not in [0, 1]
+  when: runner_config_stat.stat.exists
+- name: Enregistrer le Runner si necessaire
+  when: >
+    not runner_config_stat.stat.exists
+    or (runner_registered.stdout | default('0') | int == 0)
+  block:
+    - name: Generer le template TOML
+      ansible.builtin.template:
+        src: "{{ runner_registration_template }}"
+        dest: "{{ runner_config_directory }}/{{ runner_registration_filename }}"
+        owner: "{{ runner_owner }}"
+        group: "{{ runner_group }}"
+        mode: "{{ runner_config_mode }}"
+    - name: Enregistrer GitLab Runner
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - "{{ runner_container_name }}"
+          - gitlab-runner
+          - register
+          - --non-interactive
+          - --url
+          - "{{ runner_gitlab_url }}"
+          - --token
+          - "{{ runner_auth_token }}"
+          - --description
+          - "{{ runner_description }}"
+          - --executor
+          - "{{ runner_executor }}"
+          - --docker-image
+          - "{{ runner_job_image }}"
+          - --template-config
+          - "{{ runner_container_config }}/{{ runner_registration_filename }}"
+      no_log: true
+- name: Configurer la concurrence globale
+  ansible.builtin.lineinfile:
+    path: "{{ runner_config_path }}"
+    regexp: '^concurrent\s*='
+    line: "concurrent = {{ runner_concurrent }}"
+    insertbefore: BOF
+- name: Configurer intervalle de verification
+  ansible.builtin.lineinfile:
+    path: "{{ runner_config_path }}"
+    regexp: '^check_interval\s*='
+    line: "check_interval = {{ runner_check_interval }}"
+    insertbefore: BOF
+- name: Securiser le fichier de configuration
+  ansible.builtin.file:
+    path: "{{ runner_config_path }}"
+    owner: "{{ runner_owner }}"
+    group: "{{ runner_group }}"
+    mode: "{{ runner_config_mode }}"
+- name: Verifier la communication avec GitLab
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - "{{ runner_container_name }}"
+      - gitlab-runner
+      - verify
+  changed_when: false
+  no_log: true

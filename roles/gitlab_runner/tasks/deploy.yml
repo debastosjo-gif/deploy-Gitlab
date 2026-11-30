@@ -1,0 +1,14 @@
+---
+- name: Deployer GitLab Runner avec Docker Compose
+  community.docker.docker_compose_v2:
+    project_src: "{{ runner_base_directory }}"
+    project_name: "{{ runner_compose_project }}"
+    files:
+      - "{{ runner_compose_filename }}"
+    state: "{{ runner_compose_state }}"
+    pull: "{{ runner_compose_pull }}"
+    recreate: "{{ runner_compose_recreate }}"
+  register: runner_deployment
+- name: Afficher le resultat du deploiement
+  ansible.builtin.debug:
+    var: runner_deployment.actions

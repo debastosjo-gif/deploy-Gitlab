@@ -1,0 +1,31 @@
+---
+- name: Interroger Docker Hub
+  ansible.builtin.uri:
+    url: "{{ runner_job_tags_url }}"
+    method: GET
+    return_content: true
+    status_code: 200
+    timeout: "{{ runner_api_timeout }}"
+  register: runner_job_api_result
+- name: Filtrer les versions stables Alpine
+  ansible.builtin.set_fact:
+    runner_job_available_versions: >-
+      {{
+        runner_job_api_result.json.results
+        | selectattr('name', 'match', runner_job_image_pattern)
+        | list
+      }}
+- name: Verifier les versions disponibles
+  ansible.builtin.assert:
+    that:
+      - runner_job_available_versions | length > 0
+    fail_msg: "Aucune version stable Alpine trouvee."
+- name: Afficher les versions disponibles
+  ansible.builtin.debug:
+    msg:
+      version: "{{ item.name }}"
+      digest: "{{ item.digest | default('') }}"
+      derniere_mise_a_jour: "{{ item.last_updated }}"
+  loop: "{{ runner_job_available_versions }}"
+  loop_control:
+    label: "{{ item.name }}"

@@ -1,0 +1,9 @@
+services:
+  {{ runner_container_name }}:
+    image: "{{ runner_image_reference }}"
+    container_name: "{{ runner_container_name }}"
+    restart: "{{ runner_restart_policy }}"
+
+    volumes:
+      - "{{ runner_config_directory }}:{{ runner_container_config }}"
+      - "{{ runner_docker_socket }}:{{ runner_docker_socket }}"

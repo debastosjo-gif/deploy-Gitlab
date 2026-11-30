@@ -1,0 +1,60 @@
+---
+runner_registry: docker.io
+runner_image_namespace: gitlab
+runner_image_repository: gitlab-runner
+runner_image: "{{ runner_registry }}/{{ runner_image_namespace }}/{{ runner_image_repository }}"
+runner_version: ""
+runner_image_digest: ""
+runner_api_url: https://hub.docker.com/v2
+runner_api_page_size: 100
+runner_api_timeout: 30
+runner_api_tag_filter: alpine-v
+runner_version_pattern: '^alpine-v[0-9]+\.[0-9]+\.[0-9]+$'
+runner_tags_url: "{{ runner_api_url }}/namespaces/{{ runner_image_namespace }}/repositories/{{ runner_image_repository }}/tags?page_size={{ runner_api_page_size }}&name={{ runner_api_tag_filter }}"
+runner_container_name: gitlab-runner
+runner_restart_policy: unless-stopped
+runner_gitlab_protocol: http
+runner_gitlab_port: 8929
+runner_gitlab_url: "{{ runner_gitlab_protocol }}://{{ ansible_host }}:{{ runner_gitlab_port }}"
+runner_executor: docker
+runner_concurrent: 1
+runner_privileged: false
+runner_job_image: ""
+runner_base_directory: /opt/gitlab-runner
+runner_config_directory: "{{ runner_base_directory }}/config"
+runner_container_config: /etc/gitlab-runner
+runner_docker_socket: /var/run/docker.sock
+runner_compose_filename: compose.yml
+runner_compose_project: gitlab-runner
+runner_directory_mode: "0700"
+runner_file_mode: "0600"
+runner_owner: root
+runner_group: root
+runner_image_reference: "{{ runner_image }}:{{ runner_version }}@{{ runner_image_digest }}"
+runner_directories:
+  - "{{ runner_base_directory }}"
+  - "{{ runner_config_directory }}"
+runner_compose_template: compose.yml.j2
+runner_compose_path: "{{ runner_base_directory }}/{{ runner_compose_filename }}"
+runner_compose_state: present
+runner_compose_pull: missing
+runner_compose_recreate: auto
+runner_description: "AFPA Docker Runner"
+runner_config_filename: config.toml
+runner_config_path: "{{ runner_config_directory }}/{{ runner_config_filename }}"
+runner_job_cpus: "1"
+runner_job_memory: "512m"
+runner_service_cpus: "0.5"
+runner_service_memory: "256m"
+runner_job_limit: 1
+runner_check_interval: 3
+runner_pull_policy: if-not-present
+runner_container_config_path: "{{ runner_container_config }}/{{ runner_config_filename }}"
+runner_service_limit: 1
+runner_cache_volume: /cache
+runner_config_mode: "0600"
+runner_registration_template: registration.toml.j2
+runner_registration_filename: registration.toml
+runner_job_image_repository: library/alpine
+runner_job_image_pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+runner_job_tags_url: "{{ runner_api_url }}/repositories/{{ runner_job_image_repository }}/tags?page_size={{ runner_api_page_size }}"

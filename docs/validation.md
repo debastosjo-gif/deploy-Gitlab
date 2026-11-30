@@ -48,3 +48,36 @@ gitlab : ok=3 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0
 Les répertoires persistants, le fichier Compose et le déploiement sont restés inchangés. Le contrôle HTTP a réussi. Idempotence confirmée pour le tag deploy dans cet état du lab ; aucun téléchargement ni recréation signalés par Compose.
 
 Code reconstruit à partir des extraits de conversation, sans accès direct au contrôleur. Aucun mot de passe, cookie de session ni log brut publié.
+
+## Phase GitLab Runner — 30 novembre 2026
+
+- Incident préalable : OOM global sur Arch à 09:05:39, QEMU tué avec anon-rss 8404996 kB. VM redémarrée ; SSH pong, vérification GitLab ok=3 changed=0 failed=0. Swap hôte proposé, activation non attestée.
+- Découverte Runner : filtre API name=alpine-v ajouté après une première assertion en échec. Tag alpine-v19.6.1 et digest sélectionnés.
+- Préparation : ok=5 changed=2 failed=0.
+- Déploiement initial : ok=7 changed=1 failed=0 ; image téléchargée, réseau et conteneur créés.
+- Version constatée : 19.6.1, révision 9afb29f8, linux/amd64.
+- Docker stats au repos : Runner 20,65 Mio ; GitLab 3,782 Gio.
+- Deuxième déploiement :
+
+```text
+runner_deployment.actions: []
+gitlab : ok=7 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0
+```
+
+- Vault : en-tête AES256 observé, répertoire secrets exclu.
+- Découverte Alpine : ok=5 changed=0 failed=0 ; version 3.24.4 sélectionnée.
+- Enregistrement initial : 
+
+```text
+gitlab : ok=9 changed=3 unreachable=0 failed=0 skipped=1 rescued=0 ignored=0
+```
+
+- Vérification GitLab Runner réussie via Ansible ; second enregistrement non attesté.
+
+### Pipeline GitLab #1
+
+Projet test-docker-runner, branche main, commit c9e59bea : statut Passed. Premier job test-environment : 22 s, 0 s d'attente, timeout 10 min. Logs : Docker executor, default image, Alpine 3.24.4 et digest attendu, pull policy if-not-present, récupération du dépôt, Job succeeded. Le pipeline contient trois stages test/build/validate et un transfert d'artifact ; les logs détaillés des deux derniers jobs n'ont pas été fournis.
+
+Le helper observé est x86_64-v19.6.1, sélectionné automatiquement. free -m affiche 7947 Mio (mémoire de la VM), ce qui ne valide pas les limites du job. À vérifier dans le conteneur sur cgroups v2 : /sys/fs/cgroup/memory.max (536870912 attendu) et /sys/fs/cgroup/cpu.max (ratio quota/période = 1 attendu).
+
+Code Runner et pipeline reconstruits depuis les commandes partagées, pas depuis une copie directe du contrôleur. Aucun token, Vault, config.toml ni log brut publié.
