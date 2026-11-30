@@ -1,3 +1,9 @@
-# Rôle GitLab — à venir
+# Rôle GitLab CE
 
-Phase 3 non réalisée. Objectifs : découvrir les tags GitLab CE, choisir une version explicite, vérifier son digest, externaliser ports et stockage, générer Compose via Jinja2, déployer et tester l'idempotence. Aucun conteneur GitLab n'est déployé par cette version du projet.
+Déploiement Omnibus via community.docker 4.7.0 et Docker Compose. Les defaults contiennent les paramètres modifiables ; le groupe gitlab_servers fixe le tag et le digest. La découverte interroge uniquement la première page de Docker Hub (100 résultats), sans sélectionner automatiquement une image.
+
+Tags : versions (découverte), prepare (validation et génération), deploy (préparation, Compose et HTTP), verify (HTTP seul). Le contrôle HTTP /users/sign_in vérifie la disponibilité de la page de connexion, pas toutes les dépendances internes. Le healthcheck natif Docker complète ce contrôle.
+
+Stockage : /opt/gitlab/{config,logs,data}. HTTP 8929, SSH Git 2424. HTTP sans TLS réservé au lab isolé. Prometheus désactivé et paramètres Puma/Sidekiq ajustés pour 8 Gio. Les permissions des répertoires gérés par Omnibus doivent être surveillées au test d'idempotence ; ne pas appliquer de chmod récursif.
+
+Voir ../../docs/validation.md pour les résultats et limites.

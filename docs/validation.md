@@ -16,3 +16,18 @@ gitlab : ok=9 changed=0 unreachable=0 failed=0 skipped=1 rescued=0 ignored=0
 Le saut correspond à la liste vide `docker_users`. Le test concerne le tag `install` uniquement ; le rafraîchissement APT du tag `repository` peut signaler un changement.
 
 84 paquets système non mis à jour : maintenance séparée à prévoir.
+
+## Phase GitLab — 30 novembre 2026
+
+- Découverte Docker Hub : tag 19.6.2-ce.0 et digest sélectionnés ; collection community.docker 4.7.0.
+- VM : 7,8 Gio RAM, 7,3 Gio disponibles avant déploiement, sans swap ; 92 Gio libres sur disque virtuel.
+- Syntaxe et liste des tâches deploy validées.
+- Préparation : ok=5 changed=2 failed=0 ; Compose généré et validé.
+- Déploiement initial : image téléchargée, réseau et conteneur créés et démarrés. Préparation inchangée lors de cette exécution.
+- Docker ps : Up (healthy). Logs /help HTTP 200.
+- Premier playbook : ok=7 changed=1 failed=1, car /-/readiness retourne HTTP 404 depuis l'adresse réseau. Aucun redéploiement requis pour corriger le test.
+- Test curl -I /users/sign_in depuis le contrôleur : HTTP 200 ; écran de configuration de profil administrateur observé.
+- Correctif versionné : gitlab_healthcheck_path = /users/sign_in ; l'utilisateur indique avoir appliqué les correctifs. Recap Ansible après correction non fourni.
+- Idempotence complète GitLab, tests Git SSH et restauration : non encore attestés.
+
+Code reconstruit à partir des extraits de conversation, sans accès direct au contrôleur. Aucun mot de passe, cookie de session ni log brut publié.

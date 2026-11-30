@@ -1,0 +1,14 @@
+---
+- name: Deployer GitLab avec Docker Compose
+  community.docker.docker_compose_v2:
+    project_src: "{{ gitlab_base_directory }}"
+    project_name: "{{ gitlab_compose_project }}"
+    files:
+      - "{{ gitlab_compose_filename }}"
+    state: "{{ gitlab_compose_state }}"
+    pull: "{{ gitlab_compose_pull }}"
+    recreate: "{{ gitlab_compose_recreate }}"
+  register: gitlab_deployment
+- name: Afficher le resultat du deploiement
+  ansible.builtin.debug:
+    var: gitlab_deployment.actions

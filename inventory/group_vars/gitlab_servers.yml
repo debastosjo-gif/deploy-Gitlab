@@ -5,3 +5,7 @@ docker_containerd_version: "2.4.2-4~debian.13~trixie"
 docker_buildx_version: "0.39.1-1~debian.13~trixie"
 docker_compose_version: "5.8.0-1~debian.13~trixie"
 docker_hold_packages: true
+
+# GitLab CE : tag et digest selectionnes
+gitlab_version: "19.6.2-ce.0"
+gitlab_image_digest: "sha256:926ff73d53698c1e3724e65a8be5cc980bd18104f87db6d8d461c6f7a84d7bba"

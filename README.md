@@ -2,7 +2,7 @@
 
 > Formation Administrateur DevOps | AFPA | Debian 13 Trixie · KVM/libvirt · Ansible · Docker Engine
 
-**État : infrastructure et Docker validés dans le TP original ; déploiement GitLab CE à venir.**
+**État : infrastructure, Docker et démarrage GitLab CE validés dans le TP original ; validation Ansible corrigée et idempotence GitLab finale à confirmer.**
 
 ## Objectif
 
@@ -18,7 +18,7 @@ flowchart TD
   A -->|Bootstrap Ansible via Vagrant| D
   C -->|SSH + sudo| D
   D --> E[Docker Engine + Compose]
-  E -. Phase 3 .-> F[GitLab CE]
+  E --> F[GitLab CE 19.6.2]
 ```
 
 | Machine | RAM | vCPU | Fonction |
@@ -36,6 +36,8 @@ lab-gitlab/
 ├── infra.yml
 ├── ansible.cfg
 ├── docker.yml
+├── gitlab.yml
+├── requirements.yml
 ├── provisioning/
 │   ├── controller.sh
 │   ├── bootstrap.yml
@@ -53,7 +55,10 @@ lab-gitlab/
 │   │   ├── tasks/{main,repository,versions,install}.yml
 │   │   ├── handlers/main.yml
 │   │   └── templates/{docker.sources,daemon.json}.j2
-│   └── gitlab/README.md
+│   └── gitlab/
+│       ├── defaults/main.yml
+│       ├── tasks/{main,versions,prepare,deploy,verify}.yml
+│       └── templates/compose.yml.j2
 └── docs/validation.md
 ```
 
@@ -84,7 +89,7 @@ Pour un contrôleur existant, ne pas régénérer sa clé : récupérer sa clé 
 Depuis l'hôte, toujours à la racine :
 
 ```bash
-tar -czf /tmp/lab-gitlab-controller.tar.gz ansible.cfg docker.yml inventory roles docs
+tar -czf /tmp/lab-gitlab-controller.tar.gz ansible.cfg docker.yml gitlab.yml requirements.yml inventory roles docs
 vagrant upload /tmp/lab-gitlab-controller.tar.gz /tmp/lab-gitlab-controller.tar.gz debian1
 vagrant ssh debian1
 sudo -iu ansible
@@ -154,13 +159,30 @@ Résultat effectivement observé sur le TP original : `ok=9 changed=0 unreachabl
 - Les holds APT bloquent également les correctifs de sécurité Docker. Pour une mise à jour, planifier une fenêtre, vérifier les versions, déverrouiller explicitement les paquets concernés, modifier les variables, simuler, installer, reverrouiller et tester. La procédure de déverrouillage n'est pas automatisée dans cette version ; `docker_hold_packages: false` ne retire pas les holds existants.
 - Les dépendances transitives et la box Vagrant ne sont pas intégralement verrouillées : reproductibilité des cinq paquets Docker, pas de l'intégralité du système.
 
-## Phase 3 — feuille de route
+## 5. Déploiement GitLab CE
 
-Découverte des images GitLab CE, choix d'un tag et d'un digest, paramètres externalisés (ports, volumes, URL, mémoire), template Compose Jinja2, déploiement, vérification HTTP/SSH et idempotence. Aucun déploiement GitLab n'est prétendu à ce stade.
+Depuis le contrôleur, après installation Docker :
+
+```bash
+ansible-galaxy collection install -r requirements.yml
+ansible-playbook gitlab.yml --syntax-check
+ansible-playbook gitlab.yml --tags versions
+ansible-playbook gitlab.yml --tags prepare
+ansible-playbook gitlab.yml --tags deploy
+ansible-playbook gitlab.yml --tags verify
+```
+
+Image GitLab CE 19.6.2-ce.0 sélectionnée explicitement avec digest SHA256 dans les variables du groupe. La découverte ne modifie pas cette sélection. Le template Compose monte les trois répertoires persistants sous /opt/gitlab, publie HTTP 8929 et SSH Git 2424, et limite les ressources applicatives. Aucun docker run ni latest.
+
+Le contrôle HTTP utilise /users/sign_in : le contrôle initial /-/readiness retournait 404 malgré un conteneur healthy. Le test HTTP 200 et l'écran de configuration administrateur ont été observés. Le recap final après correction et le deuxième déploiement sans changement restent à confirmer.
+
+Accès : http://ADRESSE_IP_DE_GITLAB:8929. Compte initial root ; récupérer le mot de passe localement dans /opt/gitlab/config/initial_root_password (sudo), ne jamais le publier, le changer immédiatement. HTTP sans TLS uniquement dans le laboratoire isolé. Vérifier RAM, swap et espace physique avant déploiement. Sauvegarder les volumes et respecter les chemins de mise à niveau GitLab avant toute modification du tag/digest.
+
+Tests restants : idempotence du rôle GitLab, clone/push SSH et test de restauration.
 
 ## Provenance
 
-Projet reconstruit depuis les playbooks et sorties terminal partagés pendant le TP. Le rôle Docker reprend les tâches validées ; `infra.yml`, le Vagrantfile autonome et le script de préparation du contrôleur sont des adaptations de portabilité, non exécutées sur le laboratoire original. Pas de copie directe du système de fichiers de debian1.
+Projet reconstruit depuis les playbooks et sorties terminal partagés pendant le TP. Les rôles Docker et GitLab reprennent les tâches partagées (correctif HTTP inclus) ; `infra.yml`, le Vagrantfile autonome et le script de préparation du contrôleur sont des adaptations de portabilité, non exécutées sur le laboratoire original. Pas de copie directe du système de fichiers de debian1.
 
 ## Références
 

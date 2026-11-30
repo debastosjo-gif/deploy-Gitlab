@@ -1,0 +1,13 @@
+---
+- name: Decouverte des versions GitLab CE
+  ansible.builtin.import_tasks: versions.yml
+  tags: [versions, never]
+- name: Preparation du deploiement GitLab
+  ansible.builtin.import_tasks: prepare.yml
+  tags: [prepare, deploy]
+- name: Deploiement GitLab CE
+  ansible.builtin.import_tasks: deploy.yml
+  tags: [deploy]
+- name: Verification GitLab CE
+  ansible.builtin.import_tasks: verify.yml
+  tags: [verify, deploy]

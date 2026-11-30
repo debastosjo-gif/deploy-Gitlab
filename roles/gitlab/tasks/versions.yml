@@ -1,0 +1,31 @@
+---
+- name: Interroger API Docker Hub
+  ansible.builtin.uri:
+    url: "{{ gitlab_tags_url }}"
+    method: GET
+    return_content: true
+    status_code: 200
+    timeout: "{{ gitlab_api_timeout }}"
+  register: gitlab_api_result
+- name: Filtrer les versions stables GitLab CE
+  ansible.builtin.set_fact:
+    gitlab_available_versions: >-
+      {{
+        gitlab_api_result.json.results
+        | selectattr('name', 'match', gitlab_version_pattern)
+        | list
+      }}
+- name: Verifier la disponibilite des versions
+  ansible.builtin.assert:
+    that:
+      - gitlab_available_versions | length > 0
+    fail_msg: "Aucune version stable GitLab CE trouvee."
+- name: Afficher les versions disponibles
+  ansible.builtin.debug:
+    msg:
+      version: "{{ item.name }}"
+      digest: "{{ item.digest | default('') }}"
+      derniere_mise_a_jour: "{{ item.last_updated }}"
+  loop: "{{ gitlab_available_versions }}"
+  loop_control:
+    label: "{{ item.name }}"

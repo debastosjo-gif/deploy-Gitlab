@@ -1,0 +1,24 @@
+services:
+  {{ gitlab_container_name }}:
+    image: "{{ gitlab_image_reference }}"
+    container_name: "{{ gitlab_container_name }}"
+    hostname: "{{ gitlab_hostname }}"
+    restart: "{{ gitlab_restart_policy }}"
+    shm_size: "{{ gitlab_shm_size }}"
+
+    environment:
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url '{{ gitlab_external_url }}'
+        gitlab_rails['gitlab_shell_ssh_port'] = {{ gitlab_ssh_port }}
+        prometheus_monitoring['enable'] = {{ gitlab_prometheus_enabled | lower }}
+        puma['worker_processes'] = {{ gitlab_puma_workers }}
+        sidekiq['concurrency'] = {{ gitlab_sidekiq_concurrency }}
+
+    ports:
+      - "{{ gitlab_http_port }}:{{ gitlab_internal_http_port }}"
+      - "{{ gitlab_ssh_port }}:{{ gitlab_internal_ssh_port }}"
+
+    volumes:
+      - "{{ gitlab_config_directory }}:{{ gitlab_container_config }}"
+      - "{{ gitlab_logs_directory }}:{{ gitlab_container_logs }}"
+      - "{{ gitlab_data_directory }}:{{ gitlab_container_data }}"

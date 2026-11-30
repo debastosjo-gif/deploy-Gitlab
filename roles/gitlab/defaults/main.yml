@@ -1,0 +1,53 @@
+---
+gitlab_registry: docker.io
+gitlab_image_namespace: gitlab
+gitlab_image_repository: gitlab-ce
+gitlab_image: "{{ gitlab_registry }}/{{ gitlab_image_namespace }}/{{ gitlab_image_repository }}"
+gitlab_version: ""
+gitlab_image_digest: ""
+gitlab_api_url: https://hub.docker.com/v2
+gitlab_api_page_size: 100
+gitlab_api_timeout: 30
+gitlab_version_pattern: '^[0-9]+\.[0-9]+\.[0-9]+-ce\.0$'
+gitlab_tags_url: "{{ gitlab_api_url }}/namespaces/{{ gitlab_image_namespace }}/repositories/{{ gitlab_image_repository }}/tags?page_size={{ gitlab_api_page_size }}"
+gitlab_container_name: gitlab
+gitlab_restart_policy: unless-stopped
+gitlab_shm_size: "256m"
+gitlab_hostname: "{{ ansible_host }}"
+gitlab_protocol: http
+gitlab_http_port: 8929
+gitlab_ssh_port: 2424
+gitlab_internal_http_port: "{{ gitlab_http_port }}"
+gitlab_internal_ssh_port: 22
+gitlab_external_url: "{{ gitlab_protocol }}://{{ gitlab_hostname }}:{{ gitlab_http_port }}"
+gitlab_base_directory: /opt/gitlab
+gitlab_config_directory: "{{ gitlab_base_directory }}/config"
+gitlab_logs_directory: "{{ gitlab_base_directory }}/logs"
+gitlab_data_directory: "{{ gitlab_base_directory }}/data"
+gitlab_container_config: /etc/gitlab
+gitlab_container_logs: /var/log/gitlab
+gitlab_container_data: /var/opt/gitlab
+gitlab_compose_filename: compose.yml
+gitlab_compose_project: gitlab
+gitlab_directory_mode: "0755"
+gitlab_file_mode: "0640"
+gitlab_prometheus_enabled: false
+gitlab_puma_workers: 2
+gitlab_sidekiq_concurrency: 10
+gitlab_image_reference: "{{ gitlab_image }}:{{ gitlab_version }}@{{ gitlab_image_digest }}"
+gitlab_directories:
+  - "{{ gitlab_base_directory }}"
+  - "{{ gitlab_config_directory }}"
+  - "{{ gitlab_logs_directory }}"
+  - "{{ gitlab_data_directory }}"
+gitlab_compose_state: present
+gitlab_compose_pull: missing
+gitlab_compose_recreate: auto
+gitlab_healthcheck_path: /users/sign_in
+gitlab_healthcheck_retries: 90
+gitlab_healthcheck_delay: 10
+gitlab_healthcheck_timeout: 10
+gitlab_directory_owner: root
+gitlab_directory_group: root
+gitlab_compose_template: compose.yml.j2
+gitlab_compose_path: "{{ gitlab_base_directory }}/{{ gitlab_compose_filename }}"

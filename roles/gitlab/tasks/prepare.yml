@@ -1,0 +1,32 @@
+---
+- name: Verifier le tag et le digest GitLab
+  ansible.builtin.assert:
+    that:
+      - gitlab_version is match(gitlab_version_pattern)
+      - gitlab_image_digest is match('^sha256:[a-f0-9]{64}$')
+    fail_msg: "Un tag GitLab stable et un digest SHA256 sont obligatoires."
+- name: Creer les repertoires persistants
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ gitlab_directory_owner }}"
+    group: "{{ gitlab_directory_group }}"
+    mode: "{{ gitlab_directory_mode }}"
+  loop: "{{ gitlab_directories }}"
+- name: Generer le fichier Docker Compose
+  ansible.builtin.template:
+    src: "{{ gitlab_compose_template }}"
+    dest: "{{ gitlab_compose_path }}"
+    owner: "{{ gitlab_directory_owner }}"
+    group: "{{ gitlab_directory_group }}"
+    mode: "{{ gitlab_file_mode }}"
+- name: Valider la configuration Docker Compose
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - "{{ gitlab_compose_path }}"
+      - config
+      - --quiet
+  changed_when: false
