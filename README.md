@@ -2,7 +2,7 @@
 
 > Formation Administrateur DevOps | AFPA | Debian 13 Trixie · KVM/libvirt · Ansible · Docker Engine
 
-**État : infrastructure, Docker et démarrage GitLab CE validés dans le TP original ; validation Ansible corrigée et idempotence GitLab finale à confirmer.**
+**État : infrastructure, Docker Engine et GitLab CE validés dans le TP original ; idempotence des tags install et deploy confirmée.**
 
 ## Objectif
 
@@ -174,11 +174,11 @@ ansible-playbook gitlab.yml --tags verify
 
 Image GitLab CE 19.6.2-ce.0 sélectionnée explicitement avec digest SHA256 dans les variables du groupe. La découverte ne modifie pas cette sélection. Le template Compose monte les trois répertoires persistants sous /opt/gitlab, publie HTTP 8929 et SSH Git 2424, et limite les ressources applicatives. Aucun docker run ni latest.
 
-Le contrôle HTTP utilise /users/sign_in : le contrôle initial /-/readiness retournait 404 malgré un conteneur healthy. Le test HTTP 200 et l'écran de configuration administrateur ont été observés. Le recap final après correction et le deuxième déploiement sans changement restent à confirmer.
+Le contrôle HTTP utilise /users/sign_in : le contrôle initial /-/readiness retournait 404 malgré un conteneur healthy. Le test HTTP 200 et l'écran de configuration administrateur ont été observés. Après correction, `--tags verify` retourne `ok=3 changed=0 failed=0` et `--tags deploy` retourne `ok=9 changed=0 failed=0`, avec `gitlab_deployment.actions: []`. Voir [les preuves de validation](docs/validation.md).
 
 Accès : http://ADRESSE_IP_DE_GITLAB:8929. Compte initial root ; récupérer le mot de passe localement dans /opt/gitlab/config/initial_root_password (sudo), ne jamais le publier, le changer immédiatement. HTTP sans TLS uniquement dans le laboratoire isolé. Vérifier RAM, swap et espace physique avant déploiement. Sauvegarder les volumes et respecter les chemins de mise à niveau GitLab avant toute modification du tag/digest.
 
-Tests restants : idempotence du rôle GitLab, clone/push SSH et test de restauration.
+Tests restants : clone/push SSH et test de restauration.
 
 ## Provenance
 
