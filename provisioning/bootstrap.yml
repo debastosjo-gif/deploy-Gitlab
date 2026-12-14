@@ -1,9 +1,31 @@
 ---
 - name: Bootstrap automatique du serveur Debian
-  hosts: all
+  hosts: gitlab
+  vars:
+    gitlab_ip: "{{ hostvars['gitlab'].ansible_host | default(hostvars['gitlab'].ansible_ssh_host) }}"
+    lab_dir: /home/ansible/lab-gitlab
   become: true
   vars_files:
     - vars/bootstrap.yml
+  pre_tasks:
+    - name: Vérifier les deux machines de l'inventaire Vagrant
+      ansible.builtin.assert:
+        that:
+          - "'debian1' in groups['all']"
+          - gitlab_ip is match('^[0-9]+([.][0-9]+){3}$')
+          - not gitlab_ip.startswith('127.')
+        fail_msg: "Démarrer debian1 puis relancer vagrant provision gitlab avec le réseau libvirt."
+
+    - name: Lire la clé publique sur le contrôleur
+      ansible.builtin.slurp:
+        src: /home/ansible/.ssh/id_ed25519.pub
+      delegate_to: debian1
+      register: controller_pub
+
+    - name: Contrôler le format de la clé
+      ansible.builtin.assert:
+        that:
+          - (controller_pub.content | b64decode | trim) is match('^ssh-ed25519 [A-Za-z0-9+/=]+( [^\r\n]*)?$')
   tasks:
     - name: Installer les prerequis
       ansible.builtin.apt:
@@ -25,7 +47,7 @@
         owner: root
         group: root
         mode: '0440'
-        validate: 'visudo -cf %s'
+        validate: "/usr/sbin/visudo -cf %s"
     - name: Creer le repertoire SSH
       ansible.builtin.file:
         path: "{{ bootstrap_home }}/.ssh"
@@ -36,7 +58,8 @@
     - name: Injecter la cle publique du controleur
       ansible.builtin.lineinfile:
         path: "{{ bootstrap_home }}/.ssh/authorized_keys"
-        line: "{{ lookup('file', playbook_dir + '/files/' + bootstrap_public_key_file) }}"
+        regexp: '^ssh-ed25519 [^ ]+ ansible@debian1$'
+        line: "ssh-ed25519 {{ (controller_pub.content | b64decode).split()[1] }} ansible@debian1"
         create: true
         owner: "{{ bootstrap_user }}"
         group: "{{ bootstrap_user }}"
@@ -47,3 +70,68 @@
         name: "{{ bootstrap_ssh_service }}"
         state: started
         enabled: true
+
+    - name: Lire la clé publique du serveur SSH via la connexion Vagrant
+      ansible.builtin.slurp:
+        src: /etc/ssh/ssh_host_ed25519_key.pub
+      register: gitlab_host_key
+
+    - name: Préparer le projet sur debian1
+      delegate_to: debian1
+      block:
+        - name: Créer le dossier du projet
+          ansible.builtin.file:
+            path: "{{ lab_dir }}"
+            state: directory
+            owner: ansible
+            group: ansible
+            mode: "0750"
+
+        - name: Synchroniser les sources du lab sans les métadonnées Vagrant ni les secrets
+          ansible.builtin.copy:
+            src: "{{ playbook_dir }}/../{{ item }}"
+            dest: "{{ lab_dir }}/"
+            owner: ansible
+            group: ansible
+            directory_mode: "0750"
+            mode: preserve
+          loop:
+            - ansible.cfg
+            - inventory
+            - roles
+            - docker.yml
+            - gitlab.yml
+            - gitlab-runner.yml
+            - requirements.yml
+
+        - name: Enregistrer l'adresse et la clé SSH du serveur dans deux fichiers dédiés
+          ansible.builtin.copy:
+            content: "{{ item.data }}\n"
+            dest: "/home/ansible/.ssh/gitlab_lab_{{ item.name }}"
+            owner: ansible
+            group: ansible
+            mode: "0600"
+          loop:
+            - name: ip
+              data: "{{ gitlab_ip }}"
+            - name: known_hosts
+              data: "{{ gitlab_ip }} {{ gitlab_host_key.content | b64decode | trim }}"
+          loop_control:
+            label: "{{ item.name }}"
+
+        - name: Tester Ansible et sudo depuis le compte ansible de debian1
+          ansible.builtin.command:
+            argv:
+              - sudo
+              - -n
+              - -Hu
+              - ansible
+              - ansible
+              - gitlab_servers
+              - -b
+              - -m
+              - ansible.builtin.shell
+              - -a
+              - test "$(id -u)" = 0
+            chdir: "{{ lab_dir }}"
+          changed_when: false

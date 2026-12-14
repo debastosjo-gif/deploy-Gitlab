@@ -1,3 +1,7 @@
 ---
-server_ip: "{{ lookup('env', 'GITLAB_IP') }}"
+# Le bootstrap écrit cette adresse sur debian1 uniquement.
+server_ip: "{{ lookup('env', 'GITLAB_IP') or lookup('file', lookup('env', 'HOME') + '/.ssh/gitlab_lab_ip') }}"
 ansible_host: "{{ server_ip }}"
+ansible_ssh_common_args: >-
+  -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
+  -o UserKnownHostsFile=~/.ssh/gitlab_lab_known_hosts

@@ -2,7 +2,7 @@
 
 > Formation Administrateur DevOps | AFPA | Debian 13 Trixie · KVM/libvirt · Ansible · Docker Engine
 
-**État : Docker Engine, GitLab CE et GitLab Runner déployés et idempotence des déploiements confirmée ; premier pipeline GitLab CI réussi. Idempotence de l'enregistrement et limites cgroups à vérifier.**
+**État du TP original avant automatisation du bootstrap : Docker Engine, GitLab CE et GitLab Runner déployés et idempotence des déploiements confirmée ; premier pipeline GitLab CI réussi. Idempotence de l'enregistrement et limites cgroups à vérifier.**
 
 ## Objectif
 
@@ -12,7 +12,7 @@ Construire un environnement reproductible, modulaire et administrable par Ansibl
 
 ```mermaid
 flowchart TD
-  A[Hôte Arch Linux] --> B[Vagrant + libvirt]
+  A[Hôte Debian 13 Trixie] --> B[Vagrant + libvirt]
   B --> C[debian1 - contrôleur Ansible]
   B --> D[gitlab - Debian 13]
   A -->|Bootstrap Ansible via Vagrant| D
@@ -45,8 +45,7 @@ lab-gitlab/
 ├── provisioning/
 │   ├── controller.sh
 │   ├── bootstrap.yml
-│   ├── vars/bootstrap.yml
-│   └── files/.gitkeep
+│   └── vars/bootstrap.yml
 ├── inventory/
 │   ├── hosts.yml
 │   ├── group_vars/
@@ -73,51 +72,37 @@ lab-gitlab/
 
 ## Prérequis
 
-Hôte Linux avec virtualisation matérielle, Vagrant, KVM/libvirt, plugin vagrant-libvirt, Ansible, SSH et accès aux dépôts Debian/Docker. Prévoir suffisamment de RAM et d'espace disque. Sur Arch, vérifier `vagrant --version`, `vagrant plugin list`, `ansible --version`, `free -h`, `df -h`.
+Hôte Debian 13 Trixie avec virtualisation matérielle, Vagrant, KVM/libvirt, plugin vagrant-libvirt, Ansible, SSH et accès aux dépôts Debian/Docker. Prévoir suffisamment de RAM et d'espace disque. Vérifier `vagrant --version`, `vagrant plugin list`, `ansible --version`, `free -h`, `df -h`.
 
-## 1. Infrastructure et bootstrap
+## 1. Démarrage du lab à deux VM
 
-Depuis la racine du dépôt sur l'hôte :
+Depuis le répertoire contenant le Vagrantfile, avec le provider libvirt et VirtioFS disponibles, exécuter sur l’hôte
 
 ```bash
 vagrant validate
-vagrant up debian1 --provider=libvirt
-vagrant ssh debian1 -c 'sudo cat /home/ansible/.ssh/id_ed25519.pub' > provisioning/files/controller.pub
-ssh-keygen -lf provisioning/files/controller.pub
-vagrant up gitlab --provider=libvirt
-vagrant ssh-config gitlab | awk '$1 == "HostName" {print $2}'
-vagrant ssh gitlab -c 'sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub'
+vagrant up --provider=libvirt
 ```
 
-Le contrôleur génère sa clé localement ; seule la partie publique est transférée. Vagrant utilise son accès initial pour lancer le bootstrap Ansible. La clé privée ne quitte jamais le contrôleur.
+Si les deux VM existent déjà et sont démarrées, appliquer les changements avec `vagrant provision`. Pour des VM arrêtées, utiliser `vagrant up --provision`. Conserver le répertoire .vagrant existant. Ne pas remplacer un Vagrantfile qui contient d’autres VM.
 
-Pour un contrôleur existant, ne pas régénérer sa clé : récupérer sa clé publique comme ci-dessus et utiliser son environnement Vagrant existant. Ne pas remplacer le Vagrantfile du laboratoire à cinq VM par celui de cette archive.
+Le démarrage est séquentiel. Le compte ansible de debian1 conserve sa clé privée. Le provisionneur Ansible de l’hôte utilise l’inventaire Vagrant et délègue à debian1 la lecture de la clé publique. Il met à jour la ligne marquée ansible@debian1 sur gitlab. Les entrées non marquées restent en place, y compris les anciennes clés du lab à examiner lors d’une rotation.
 
-## 2. Transférer le projet vers le contrôleur
+Le projet est copié dans /home/ansible/lab-gitlab sur debian1. Modifier les sources sur l’hôte, les fichiers de même nom sont remplacés au provisionnement. Les fichiers supprimés sur l’hôte ne sont pas purgés. Les secrets du Runner doivent rester hors du partage VirtioFS qui expose le dossier du projet à debian1. Aucun fichier controller.pub intermédiaire n’est requis.
 
-Depuis l'hôte, toujours à la racine :
+## 2. Contrôle depuis debian1
+
+Le bootstrap récupère l’adresse IPv4 libvirt et la clé publique du service SSH via Vagrant. Le compte ansible utilise ~/.ssh/gitlab_lab_ip et ~/.ssh/gitlab_lab_known_hosts. La variable GITLAB_IP reste prioritaire si elle est définie. Le test final exécute une commande avec élévation de privilèges depuis debian1 et échoue si l’UID est différent de 0.
 
 ```bash
-tar -czf /tmp/lab-gitlab-controller.tar.gz ansible.cfg docker.yml gitlab.yml gitlab-runner.yml requirements.yml inventory roles docs examples
-vagrant upload /tmp/lab-gitlab-controller.tar.gz /tmp/lab-gitlab-controller.tar.gz debian1
 vagrant ssh debian1
 sudo -iu ansible
-mkdir -p ~/lab-gitlab
-tar -xzf /tmp/lab-gitlab-controller.tar.gz -C ~/lab-gitlab
 cd ~/lab-gitlab
-```
-
-Sur le contrôleur, remplacer la valeur d'exemple par l'adresse découverte à l'étape 1 :
-
-```bash
-export GITLAB_IP="ADRESSE_IP_DE_GITLAB"
-ssh ansible@"$GITLAB_IP" 'hostname && sudo -n id'
 ansible-inventory --graph
 ansible gitlab_servers -m ping
 ansible gitlab_servers -b -m command -a 'whoami'
 ```
 
-Vérifier l'empreinte SSH avant de l'accepter. La variable d'environnement doit être définie dans chaque nouvelle session. La vérification des clés d'hôtes reste activée.
+Après une modification des rôles, une nouvelle IP ou une recréation de debian1 seule, exécuter `vagrant provision gitlab` depuis l’hôte avec les deux VM en marche. La commande synchronise les fichiers et actualise la cible. Le lab suppose une adresse IPv4 directe entre VM sur le réseau de gestion libvirt. Les déploiements applicatifs restent séparés.
 
 ## 3. Découvrir les versions et installer Docker
 
