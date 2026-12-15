@@ -1,36 +1,28 @@
----
 stages:
   - test
-  - build
-  - validate
+  - publish
 
-default:
-  tags:
-    - docker
+variables:
+  HARBOR_HOST: harbor.devops.lab
+  HARBOR_REPOSITORY: harbor.devops.lab/dev/demo-app
 
-test-environment:
+test:
   stage: test
+  image: python:3.13-slim
   script:
-    - echo "Verification de notre environnement CI/CD"
-    - cat /etc/os-release
-    - uname -a
-    - free -m
-    - hostname
+    - pip install -r requirements.txt
+    - python -m unittest -v
 
-build-artifact:
-  stage: build
+publish:
+  stage: publish
+  image: docker:28-cli
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
   script:
-    - mkdir -p build
-    - echo "Pipeline GitLab execute avec succes" > build/result.txt
-    - date >> build/result.txt
-  artifacts:
-    paths:
-      - build/
-    expire_in: 1 day
-
-validate-artifact:
-  stage: validate
-  script:
-    - test -f build/result.txt
-    - cat build/result.txt
-    - echo "Validation terminee"
+    - export DOCKER_CONFIG="$(mktemp -d)"
+    - trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+    - IMAGE="$HARBOR_REPOSITORY:$CI_COMMIT_SHA"
+    - printf '%s' "$HARBOR_PASSWORD" | docker login "$HARBOR_HOST" --username "$HARBOR_USER" --password-stdin
+    - docker build --build-arg "APP_VERSION=$CI_COMMIT_SHA" --tag "$IMAGE" .
+    - docker push "$IMAGE"
+    - docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE"

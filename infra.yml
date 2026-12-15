@@ -6,6 +6,6 @@ controller:
   cpus: 1
 gitlab:
   hostname: gitlab
-  memory: 8192
-  cpus: 4
+  memory: 4096
+  cpus: 2
   disk: 100
