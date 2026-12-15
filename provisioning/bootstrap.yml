@@ -103,6 +103,24 @@
             - gitlab.yml
             - gitlab-runner.yml
             - requirements.yml
+            - gitlab-users.yml
+            - library
+
+        - name: Créer le dossier des exemples
+          ansible.builtin.file:
+            path: "{{ lab_dir }}/examples"
+            state: directory
+            owner: ansible
+            group: ansible
+            mode: "0750"
+
+        - name: Copier le modèle CSV fictif
+          ansible.builtin.copy:
+            src: "{{ playbook_dir }}/../examples/promo.example.csv"
+            dest: "{{ lab_dir }}/examples/promo.example.csv"
+            owner: ansible
+            group: ansible
+            mode: "0640"
 
         - name: Enregistrer l'adresse et la clé SSH du serveur dans deux fichiers dédiés
           ansible.builtin.copy:

@@ -1,0 +1,16 @@
+---
+- name: Importer la promotion dans GitLab
+  hosts: gitlab
+  gather_facts: false
+  tasks:
+    - name: Créer les comptes et compléter les adhésions
+      gitlab_promo:
+        csv_text: "{{ lookup('ansible.builtin.file', promo_csv | default(playbook_dir ~ '/secrets/promo.csv'), rstrip=false) }}"
+        token: "{{ lookup('ansible.builtin.env', 'GITLAB_ADMIN_TOKEN') }}"
+        port: "{{ gitlab_http_port | default(8929) }}"
+        group: "{{ promo_group | default('afpa') }}"
+        send_email: "{{ promo_send_email | default(true) }}"
+      register: promo
+    - name: Bilan de l'import
+      ansible.builtin.debug:
+        msg: "{{ promo.summary }}"

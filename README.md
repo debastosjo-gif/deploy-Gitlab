@@ -214,6 +214,34 @@ Restent à confirmer : second enregistrement sans changement, memory.max et cpu.
 
 Projet reconstruit depuis les playbooks et sorties terminal partagés pendant le TP. Les rôles Docker, GitLab et GitLab Runner reprennent les tâches partagées (correctif HTTP inclus) ; `infra.yml`, le Vagrantfile autonome et le script de préparation du contrôleur sont des adaptations de portabilité, non exécutées sur le laboratoire original. Pas de copie directe du système de fichiers de debian1.
 
+## Importer les comptes de la promo depuis un CSV
+
+Après le déploiement de GitLab CE, le playbook `gitlab-users.yml` crée les comptes manquants et accorde le rôle Developer dans le groupe de premier niveau `afpa`. Il crée ce groupe en privé si nécessaire. Pour un autre groupe, ajouter `-e promo_group=nom-du-groupe`. Un groupe existant conserve sa visibilité. Le playbook ne supprime aucun compte, conserve les accès supérieurs et signale les adhésions de niveau inférieur ou temporaires.
+
+Sur l'hôte physique, après mise à jour du dépôt, exécuter `vagrant provision gitlab` avec les deux VM démarrées pour synchroniser les nouveaux fichiers. Sur `debian1`, sous le compte `ansible`, préparer le CSV réel dans le dossier privé du contrôleur. Utiliser des adresses réelles à la place des deux exemples fictifs.
+
+```bash
+cd ~/lab-gitlab
+install -d -m 700 secrets
+cp -n examples/promo.example.csv secrets/promo.csv
+chmod 600 secrets/promo.csv
+nano secrets/promo.csv
+```
+
+Le format est UTF-8 à virgules avec l'en-tête `nom,identifiant,email`. Les champs contenant une virgule doivent être entre guillemets. Le playbook vérifie le CSV et les comptes existants avant la première écriture. Si GitLab refuse une création en cours d'import, corriger la ligne puis relancer.
+
+Créer un jeton personnel administrateur à durée courte, de portée `api`, sur cette instance GitLab. Le saisir dans Bash sur le contrôleur. Le module Ansible contacte l'API sur la boucle locale de la VM `gitlab` via la connexion SSH du lab.
+
+```bash
+read -rsp 'Jeton admin GitLab : ' GITLAB_ADMIN_TOKEN && echo
+export GITLAB_ADMIN_TOKEN
+ansible-playbook gitlab-users.yml --check
+ansible-playbook gitlab-users.yml
+unset GITLAB_ADMIN_TOKEN
+```
+
+Le mode normal demande à GitLab d'envoyer un lien de définition du mot de passe aux nouveaux comptes. Configurer la messagerie sortante pour ce parcours. **Lab sans SMTP** : ajouter `-e promo_send_email=false` aux commandes. Les comptes sont alors confirmés avec un mot de passe aléatoire non affiché. L'administrateur doit définir un mot de passe individuel et le transmettre en privé avant la première connexion. Garder le vrai CSV hors du dépôt et du montage partagé. Après une reconstruction complète sans restauration, créer un nouveau jeton pour la nouvelle instance.
+
 ## Références
 
 - [Vagrant — Ansible provisioner](https://developer.hashicorp.com/vagrant/docs/provisioning/ansible)
