@@ -8,6 +8,8 @@
 
 Construire un environnement reproductible, modulaire et administrable par Ansible sans intervention manuelle sur le serveur cible. Les paramètres sont séparés de la logique, les versions des cinq paquets Docker sont sélectionnées explicitement et protégées contre les mises à jour non planifiées. Aucun tag `latest` n'est prévu.
 
+Pour déployer la même pile sur la VM Debian déjà créée sous Proxmox depuis le contrôleur `debian1`, suivre le [guide Proxmox](proxmox/README.md).
+
 ## Architecture
 
 ```mermaid

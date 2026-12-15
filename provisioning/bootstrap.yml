@@ -105,6 +105,7 @@
             - requirements.yml
             - gitlab-users.yml
             - library
+            - proxmox
 
         - name: Créer le dossier des exemples
           ansible.builtin.file:

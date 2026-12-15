@@ -1,0 +1,54 @@
+---
+- name: Préparer le compte Ansible sur la VM Debian
+  hosts: gitlab_proxmox
+  become: true
+  gather_facts: true
+  vars:
+    controller_pub: "{{ lookup('ansible.builtin.file', lookup('ansible.builtin.env', 'HOME') ~ '/.ssh/id_ed25519.pub') }}"
+  pre_tasks:
+    - name: Vérifier la distribution, la cible et la clé publique
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution == 'Debian'
+          - ansible_facts.distribution_release == 'trixie'
+          - controller_pub is match('^ssh-ed25519 [A-Za-z0-9+/=]+( |$)')
+  tasks:
+    - name: Installer sudo
+      ansible.builtin.apt:
+        name: sudo
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+    - name: Préparer le groupe ansible
+      ansible.builtin.group:
+        name: ansible
+    - name: Préparer le compte ansible
+      ansible.builtin.user:
+        name: ansible
+        group: ansible
+        home: /home/ansible
+        create_home: true
+        shell: /bin/bash
+    - name: Créer le dossier SSH
+      ansible.builtin.file:
+        path: /home/ansible/.ssh
+        state: directory
+        owner: ansible
+        group: ansible
+        mode: '0700'
+    - name: Autoriser la clé de debian1
+      ansible.builtin.lineinfile:
+        path: /home/ansible/.ssh/authorized_keys
+        line: "{{ controller_pub }}"
+        create: true
+        owner: ansible
+        group: ansible
+        mode: '0600'
+    - name: Autoriser les playbooks à utiliser sudo
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/90-ansible
+        content: "ansible ALL=(ALL:ALL) NOPASSWD: ALL\n"
+        owner: root
+        group: root
+        mode: '0440'
+        validate: /usr/sbin/visudo -cf %s

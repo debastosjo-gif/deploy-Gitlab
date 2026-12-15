@@ -1,6 +1,6 @@
 ---
 - name: Importer la promotion dans GitLab
-  hosts: gitlab
+  hosts: gitlab_servers
   gather_facts: false
   tasks:
     - name: Créer les comptes et compléter les adhésions
