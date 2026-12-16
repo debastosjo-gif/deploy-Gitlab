@@ -1,3 +1,13 @@
-nom,identifiant,email
-Killian Rouzier,killian,killianrouzier99@gmail.com
-Benoît Exemple,benoit.exemple,benoit@example.invalid
+nom,identifiant,password,email
+Harbot,robot$git-robot,nJ8fKLvWdHLeaSJUTrwnru9bXNZr0jzr,harbor-temp-password@yopmail.com
+Amir,amir-secu,Default1,amir-temp-password@yopmail.com
+Moutasem,moutasem-secu,Default1,moutasem-temp-password@yopmail.com
+Joel,joel-gitlab,Default1,joel-temp-password@yopmail.com
+Killian,killian-gitlab,Default1,killian-temp-password@yopmail.com
+Amelien,amelien-gitlab,Default1,amelien-temp-password@yopmail.com
+Olivier,olivier-harbor,Default1,olivier-temp-password@yopmail.com
+Nedder,nedder-harbor,Default1,nedder-temp-password@yopmail.com
+Leo,leo-harbor,Default1,leo-temp-password@yopmail.com
+Djamel,djamel-swarm,Default1,djamel-temp-password@yopmail.com
+Kevin,kevin-swarm,Default1,kevin-temp-password@yopmail.com
+Carla,carla-swarm,Default1,carla-temp-password@yopmail.com

@@ -18,23 +18,23 @@ class NoRedirect(HTTPRedirectHandler):
 
 def parse_people(text):
     reader = csv.DictReader(io.StringIO(text.lstrip('\ufeff')), strict=True)
-    if reader.fieldnames != ['nom', 'identifiant', 'email']:
-        raise ValueError('En-tête attendu : nom,identifiant,email (CSV UTF-8 à virgules).')
+    if reader.fieldnames != ['nom', 'identifiant', 'password', 'email']:
+        raise ValueError('En-tête attendu : nom,identifiant,password,email (CSV UTF-8 à virgules).')
     people, usernames, emails = [], set(), set()
     for row in reader:
         n = reader.line_num
         if None in row or None in row.values():
-            raise ValueError(f'Ligne {n} : trois colonnes sont requises.')
-        name, username, email = (row[k].strip() for k in reader.fieldnames)
-        if not name or not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]*', username):
-            raise ValueError(f'Ligne {n} : nom vide ou identifiant invalide.')
+            raise ValueError(f'Ligne {n} : quatre colonnes sont requises.')
+        name, username, password, email = (row[k].strip() for k in reader.fieldnames)
+        if not name or not password or not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]*', username):
+            raise ValueError(f'Ligne {n} : nom/password vide ou identifiant invalide.')
         if not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email):
             raise ValueError(f'Ligne {n} : adresse e-mail invalide.')
         if username.casefold() in usernames or email.casefold() in emails:
             raise ValueError(f'Ligne {n} : doublon dans la promotion.')
         usernames.add(username.casefold())
         emails.add(email.casefold())
-        people.append(dict(name=name, username=username, email=email))
+        people.append(dict(name=name, username=username, password=password, email=email))
     if not people:
         raise ValueError('Le CSV est vide.')
     return people
@@ -100,7 +100,7 @@ def main():
                 gid = api('groups', dict(name=p['group'], path=p['group'], visibility='private'))['id']
             for person, uid, member in plan:
                 if uid is None:
-                    settings = {'reset_password': True} if p['send_email'] else {'force_random_password': True, 'skip_confirmation': True}
+                    settings = {'skip_confirmation': True}
                     uid = api('users', dict(person, admin=False, **settings))['id']
                 if member is None:
                     api(f'groups/{gid}/members', dict(user_id=uid, access_level=30))
