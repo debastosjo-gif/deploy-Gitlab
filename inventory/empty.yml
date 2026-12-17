@@ -1,0 +1,5 @@
+# Garde-fou : choisir explicitement inventory/hosts.yml (Vagrant)
+# ou inventory/proxmox.yml (Proxmox). Aucun hôte par défaut.
+---
+all:
+  hosts: {}

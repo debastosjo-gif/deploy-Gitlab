@@ -146,6 +146,8 @@
               - -Hu
               - ansible
               - ansible
+              - -i
+              - inventory/hosts.yml
               - gitlab_servers
               - -b
               - -m

@@ -8,7 +8,9 @@
 
 Construire un environnement reproductible, modulaire et administrable par Ansible sans intervention manuelle sur le serveur cible. Les paramètres sont séparés de la logique, les versions des cinq paquets Docker sont sélectionnées explicitement et protégées contre les mises à jour non planifiées. Aucun tag `latest` n'est prévu.
 
-Pour déployer la même pile sur la VM Debian déjà créée sous Proxmox depuis le contrôleur `debian1`, suivre le [guide Proxmox](proxmox/README.md).
+Pour déployer la même pile sur la VM Debian déjà créée sous Proxmox depuis le contrôleur `debian1`, suivre **exclusivement** le [guide Proxmox](proxmox/README.md). Ne jamais exécuter `vagrant provision gitlab` pour cibler Proxmox : cette commande agit sur le GitLab Vagrant local.
+
+Sur cette branche, l'inventaire par défaut est vide par sécurité. Toutes les commandes du lab local ci-dessous spécifient `-i inventory/hosts.yml --limit gitlab` (ou le groupe pour les commandes ad hoc).
 
 ## Architecture
 
@@ -50,6 +52,8 @@ lab-gitlab/
 │   └── vars/bootstrap.yml
 ├── inventory/
 │   ├── hosts.yml
+│   ├── empty.yml
+│   ├── proxmox.yml
 │   ├── group_vars/
 │   │   ├── all.yml
 │   │   └── gitlab_servers.yml
@@ -68,6 +72,7 @@ lab-gitlab/
 │       ├── defaults/main.yml
 │       ├── tasks/{main,versions,job_versions,prepare,deploy,register}.yml
 │       └── templates/{compose.yml,registration.toml}.j2
+├── proxmox/{README.md,bootstrap.yml,preflight.yml,deployer.sh}
 ├── examples/test-docker-runner/.gitlab-ci.yml
 └── docs/validation.md
 ```
@@ -99,9 +104,9 @@ Le bootstrap récupère l’adresse IPv4 libvirt et la clé publique du service 
 vagrant ssh debian1
 sudo -iu ansible
 cd ~/lab-gitlab
-ansible-inventory --graph
-ansible gitlab_servers -m ping
-ansible gitlab_servers -b -m command -a 'whoami'
+ansible-inventory -i inventory/hosts.yml --graph
+ansible -i inventory/hosts.yml gitlab -m ping
+ansible -i inventory/hosts.yml gitlab -b -m command -a 'whoami'
 ```
 
 Après une modification des rôles, une nouvelle IP ou une recréation de debian1 seule, exécuter `vagrant provision gitlab` depuis l’hôte avec les deux VM en marche. La commande synchronise les fichiers et actualise la cible. Le lab suppose une adresse IPv4 directe entre VM sur le réseau de gestion libvirt. Les déploiements applicatifs restent séparés.
@@ -109,8 +114,8 @@ Après une modification des rôles, une nouvelle IP ou une recréation de debian
 ## 3. Découvrir les versions et installer Docker
 
 ```bash
-ansible-playbook docker.yml --syntax-check
-ansible-playbook docker.yml --tags repository,versions
+ansible-playbook -i inventory/hosts.yml --limit gitlab docker.yml --syntax-check
+ansible-playbook -i inventory/hosts.yml --limit gitlab docker.yml --tags repository,versions
 ```
 
 Le rôle configure un dépôt APT deb822 signé, déduit distribution et architecture des facts Ansible, puis interroge `apt-cache madison`. La découverte n'installe pas Docker.
@@ -128,7 +133,7 @@ Versions sélectionnées lors du TP du 25 novembre 2026 (canal stable du dépôt
 Les versions sont dans `inventory/group_vars/gitlab_servers.yml`, et non dans les tâches. Si une version n'est plus disponible, sélectionner une nouvelle combinaison explicitement après découverte et simulation.
 
 ```bash
-ansible-playbook docker.yml --tags install
+ansible-playbook -i inventory/hosts.yml --limit gitlab docker.yml --tags install
 ```
 
 Le rôle vérifie que les versions sont renseignées, simule l'installation APT, installe les paquets exacts, applique le verrouillage, génère `daemon.json` via Jinja2 et active le service. Un handler redémarre Docker si sa configuration change.
@@ -136,12 +141,12 @@ Le rôle vérifie que les versions sont renseignées, simule l'installation APT,
 ## 4. Vérifications et idempotence
 
 ```bash
-ansible gitlab_servers -b -m command -a 'docker version'
-ansible gitlab_servers -b -m command -a 'docker compose version'
-ansible gitlab_servers -b -m command -a 'docker buildx version'
-ansible gitlab_servers -b -m command -a 'apt-mark showhold'
-ansible gitlab_servers -b -m command -a 'cat /etc/docker/daemon.json'
-ansible-playbook docker.yml --tags install
+ansible -i inventory/hosts.yml gitlab -b -m command -a 'docker version'
+ansible -i inventory/hosts.yml gitlab -b -m command -a 'docker compose version'
+ansible -i inventory/hosts.yml gitlab -b -m command -a 'docker buildx version'
+ansible -i inventory/hosts.yml gitlab -b -m command -a 'apt-mark showhold'
+ansible -i inventory/hosts.yml gitlab -b -m command -a 'cat /etc/docker/daemon.json'
+ansible-playbook -i inventory/hosts.yml --limit gitlab docker.yml --tags install
 ```
 
 Résultat effectivement observé sur le TP original : `ok=9 changed=0 unreachable=0 failed=0 skipped=1 rescued=0 ignored=0`. Voir [les preuves de validation](docs/validation.md).
@@ -161,11 +166,11 @@ Depuis le contrôleur, après installation Docker :
 
 ```bash
 ansible-galaxy collection install -r requirements.yml
-ansible-playbook gitlab.yml --syntax-check
-ansible-playbook gitlab.yml --tags versions
-ansible-playbook gitlab.yml --tags prepare
-ansible-playbook gitlab.yml --tags deploy
-ansible-playbook gitlab.yml --tags verify
+ansible-playbook -i inventory/hosts.yml --limit gitlab gitlab.yml --syntax-check
+ansible-playbook -i inventory/hosts.yml --limit gitlab gitlab.yml --tags versions
+ansible-playbook -i inventory/hosts.yml --limit gitlab gitlab.yml --tags prepare
+ansible-playbook -i inventory/hosts.yml --limit gitlab gitlab.yml --tags deploy
+ansible-playbook -i inventory/hosts.yml --limit gitlab gitlab.yml --tags verify
 ```
 
 Image GitLab CE 19.6.2-ce.0 sélectionnée explicitement avec digest SHA256 dans les variables du groupe. La découverte ne modifie pas cette sélection. Le template Compose monte les trois répertoires persistants sous /opt/gitlab, publie HTTP 8929 et SSH Git 2424, et limite les ressources applicatives. Aucun docker run ni latest.
@@ -179,11 +184,11 @@ Tests restants : clone/push SSH et test de restauration.
 ## 6. Déploiement et enregistrement GitLab Runner
 
 ```bash
-ansible-playbook gitlab-runner.yml --syntax-check
-ansible-playbook gitlab-runner.yml --tags versions
-ansible-playbook gitlab-runner.yml --tags job_versions
-ansible-playbook gitlab-runner.yml --tags prepare
-ansible-playbook gitlab-runner.yml --tags deploy
+ansible-playbook -i inventory/hosts.yml --limit gitlab gitlab-runner.yml --syntax-check
+ansible-playbook -i inventory/hosts.yml --limit gitlab gitlab-runner.yml --tags versions
+ansible-playbook -i inventory/hosts.yml --limit gitlab gitlab-runner.yml --tags job_versions
+ansible-playbook -i inventory/hosts.yml --limit gitlab gitlab-runner.yml --tags prepare
+ansible-playbook -i inventory/hosts.yml --limit gitlab gitlab-runner.yml --tags deploy
 ```
 
 Runner Alpine 19.6.1 et image de job Alpine 3.24.4 : tags et digests explicites dans les variables du groupe. Stack indépendante sous /opt/gitlab-runner. Deuxième déploiement observé : ok=7 changed=0 failed=0 ; actions Compose vides.
@@ -195,7 +200,7 @@ mkdir -p secrets
 chmod 700 secrets
 EDITOR=nano ansible-vault create secrets/gitlab_runner.yml
 chmod 600 secrets/gitlab_runner.yml
-ansible-playbook gitlab-runner.yml --tags register --ask-vault-pass -e @secrets/gitlab_runner.yml
+ansible-playbook -i inventory/hosts.yml --limit gitlab gitlab-runner.yml --tags register --ask-vault-pass -e @secrets/gitlab_runner.yml
 ```
 
 Dans le Vault, définir runner_auth_token avec le token réel. Ne jamais versionner le Vault local, le mot de passe, ni le config.toml généré. L'enregistrement utilise un template TOML et évite de réenregistrer si une section runners existe déjà ; il ne réconcilie pas automatiquement les paramètres de chaque Runner existant. La seconde exécution du tag register reste à valider. no_log protège les sorties Ansible, pas les arguments du processus ni le token stocké sur la cible. Permissions 0600 et HTTP uniquement dans le lab ; HTTPS requis en production.
@@ -237,8 +242,8 @@ Créer un jeton personnel administrateur à durée courte, de portée `api`, sur
 ```bash
 read -rsp 'Jeton admin GitLab : ' GITLAB_ADMIN_TOKEN && echo
 export GITLAB_ADMIN_TOKEN
-ansible-playbook gitlab-users.yml --check
-ansible-playbook gitlab-users.yml
+ansible-playbook -i inventory/hosts.yml --limit gitlab gitlab-users.yml --check
+ansible-playbook -i inventory/hosts.yml --limit gitlab gitlab-users.yml
 unset GITLAB_ADMIN_TOKEN
 ```
 

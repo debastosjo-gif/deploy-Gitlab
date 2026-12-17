@@ -1,0 +1,69 @@
+---
+- name: Contrôler la VM Proxmox avant le déploiement
+  hosts: gitlab_proxmox
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Vérifier l'identité de la VM et la distribution
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all == ['gitlab_proxmox']
+          - ansible_host == '10.2.1.23'
+          - "'10.2.1.23' in ansible_facts.all_ipv4_addresses"
+          - ansible_facts.distribution == 'Debian'
+          - ansible_facts.distribution_release == 'trixie'
+        fail_msg: "Arrêt : la cible ne correspond pas à la VM Proxmox attendue."
+    - name: Vérifier l'élévation des privilèges
+      ansible.builtin.command: id -u
+      register: preflight_uid
+      changed_when: false
+      failed_when: preflight_uid.rc != 0 or preflight_uid.stdout | trim != '0'
+    - name: Vérifier la résolution DNS des dépôts
+      ansible.builtin.command:
+        argv: [getent, ahostsv4, "{{ item }}"]
+      loop:
+        - deb.debian.org
+        - security.debian.org
+        - download.docker.com
+        - registry-1.docker.io
+      changed_when: false
+    - name: Relever les ressources et l'état du réseau
+      ansible.builtin.command: "{{ item }}"
+      loop:
+        - hostname
+        - ip -br addr
+        - ip route
+        - free -h
+        - nproc
+        - df -h / /opt /var/lib
+        - ss -lntp
+        - date -u
+        - timedatectl status
+      register: preflight_checks
+      changed_when: false
+    - name: Afficher les contrôles
+      ansible.builtin.debug:
+        msg: "{{ item.item }} : {{ item.stdout_lines }}"
+      loop: "{{ preflight_checks.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+    - name: Rechercher des données applicatives existantes
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /opt/gitlab
+        - /opt/gitlab-runner
+        - /etc/docker/daemon.json
+      register: preflight_paths
+    - name: Afficher les chemins présents (à examiner avant toute réinstallation)
+      ansible.builtin.debug:
+        msg: "{{ item.item }} : {{ item.stat.exists }}"
+      loop: "{{ preflight_paths.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+    - name: Vérifier les ressources minimales du lab
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.memtotal_mb >= 7500
+          - ansible_facts.processor_vcpus | int >= 4
+        fail_msg: "Ressources inférieures au dimensionnement du lab (environ 8 Gio et 4 vCPU)."

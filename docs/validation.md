@@ -81,3 +81,16 @@ Projet test-docker-runner, branche main, commit c9e59bea : statut Passed. Premie
 Le helper observé est x86_64-v19.6.1, sélectionné automatiquement. free -m affiche 7947 Mio (mémoire de la VM), ce qui ne valide pas les limites du job. À vérifier dans le conteneur sur cgroups v2 : /sys/fs/cgroup/memory.max (536870912 attendu) et /sys/fs/cgroup/cpu.max (ratio quota/période = 1 attendu).
 
 Code Runner et pipeline reconstruits depuis les commandes partagées, pas depuis une copie directe du contrôleur. Aucun token, Vault, config.toml ni log brut publié.
+
+## Validation Proxmox — 16 décembre 2026
+
+Cible Debian 13 Trixie, alias `gitlab_proxmox`, IP 10.2.1.23/24. Contrôleur debian1, compte ansible, clone distinct `~/lab-gitlab-proxmox` de la branche feature/gitlab-proxmox (commit testé : 1326b99). Ansible Core 2.19.11 et Python 3.13.5. Ressources observées : 15 Gio RAM (14 disponibles), 4 vCPU, 4,1 Gio swap, environ 70 Gio libres sur /. Seul le port 22 écoutait avant installation.
+
+- SSH direct root refusé ; compte initial humain avec sudo validé par `sudo whoami` (root).
+- DNS non configurés puis résolveurs publics inopérants ; correction avec les DNS internes autorisés. Route par défaut et ping IP fonctionnels. Persistance du DNS à vérifier après redémarrage.
+- Bootstrap Proxmox : `ok=8 changed=5 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0`. SSH par clé (pong) et élévation de privilèges (UID 0) confirmés.
+- Dépôt Docker : un premier rafraîchissement APT a échoué, signatures OpenPGP signalées comme créées après la date de vérification. Correction de l'heure sur la cible puis nouvelle exécution réussie, selon retour utilisateur. Synchronisation NTP durable à confirmer ; aucun contournement de vérification APT recommandé.
+- Docker Engine/CLI 29.10.1 (API 1.57), Containerd 2.4.2, runc 1.5.3, Compose 5.8.0, Buildx 0.39.1 : sorties terminal confirmées. Les cinq paquets Docker sont en hold et le service Docker est actif.
+- Installation de la collection, syntaxe et phase prepare GitLab CE signalées réussies par l'utilisateur. La sortie du déploiement GitLab CE (HTTP 200, état conteneur) n'a pas été fournie ; ne pas considérer cette phase comme validée. Runner, enregistrement et pipeline sur Proxmox non attestés à ce stade.
+
+L'ancien GitLab Vagrant n'était pas ciblé par ces commandes. Les résultats documentent le commit testé avant les garde-fous ajoutés ensuite. Ces derniers doivent être vérifiés sur le contrôleur avant un nouveau déploiement.

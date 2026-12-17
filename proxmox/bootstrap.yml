@@ -9,6 +9,9 @@
     - name: Vérifier la distribution, la cible et la clé publique
       ansible.builtin.assert:
         that:
+          - ansible_play_hosts_all == ['gitlab_proxmox']
+          - ansible_host == '10.2.1.23'
+          - "'10.2.1.23' in ansible_facts.all_ipv4_addresses"
           - ansible_facts.distribution == 'Debian'
           - ansible_facts.distribution_release == 'trixie'
           - controller_pub is match('^ssh-ed25519 [A-Za-z0-9+/=]+( |$)')
