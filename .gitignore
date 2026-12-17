@@ -9,6 +9,7 @@
 .env.*
 !.env.example
 __pycache__/
+examples/*.csv
 
 /secrets/
 **/config.toml
