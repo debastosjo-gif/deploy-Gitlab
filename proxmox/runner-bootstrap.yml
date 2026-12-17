@@ -1,0 +1,23 @@
+---
+- name: Préparer le compte Ansible sur un Runner Proxmox dédié
+  hosts: gitlab_runners
+  become: true
+  gather_facts: true
+  vars:
+    controller_pub: "{{ lookup('ansible.builtin.file', lookup('ansible.builtin.env', 'HOME') ~ '/.ssh/id_ed25519.pub') }}"
+  pre_tasks:
+    - name: Vérifier la cible unique, la distribution et la clé publique
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - inventory_hostname not in groups.get('gitlab_servers', [])
+          - ansible_host != '10.2.1.23'
+          - ansible_host in ansible_facts.all_ipv4_addresses
+          - (ansible_facts.hostname | lower) == (inventory_hostname | replace('_', '-') | lower)
+          - ansible_facts.distribution == 'Debian'
+          - ansible_facts.distribution_release == 'trixie'
+          - controller_pub is match('^ssh-ed25519 [A-Za-z0-9+/=]+( |$)')
+        fail_msg: "Arrêt : sélectionner un seul Runner Proxmox dédié avec --limit et vérifier son IP et son hostname."
+  tasks:
+    - name: Préparer le compte Ansible
+      ansible.builtin.import_tasks: tasks/bootstrap-account.yml

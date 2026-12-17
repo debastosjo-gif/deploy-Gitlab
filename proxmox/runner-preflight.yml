@@ -1,0 +1,23 @@
+---
+- name: Contrôler un Runner Proxmox dédié avant déploiement
+  hosts: gitlab_runners
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Vérifier l'identité de la VM et la distribution
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - inventory_hostname not in groups.get('gitlab_servers', [])
+          - ansible_host != '10.2.1.23'
+          - ansible_host in ansible_facts.all_ipv4_addresses
+          - (ansible_facts.hostname | lower) == (inventory_hostname | replace('_', '-') | lower)
+          - ansible_facts.distribution == 'Debian'
+          - ansible_facts.distribution_release == 'trixie'
+          - runner_gitlab_url == 'http://10.2.1.23:8929'
+        fail_msg: "Arrêt : Runner dédié ou URL GitLab incorrects, vérifier l'inventaire et --limit."
+    - name: Contrôler les prérequis communs
+      ansible.builtin.import_tasks: tasks/preflight-common.yml
+    - name: Afficher le serveur GitLab de rattachement
+      ansible.builtin.debug:
+        msg: "Runner {{ inventory_hostname }} → {{ runner_gitlab_url }} ; dimensionner RAM, CPU et disque selon les jobs prévus."

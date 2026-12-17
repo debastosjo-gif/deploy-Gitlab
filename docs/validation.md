@@ -94,3 +94,7 @@ Cible Debian 13 Trixie, alias `gitlab_proxmox`, IP 10.2.1.23/24. Contrôleur deb
 - Installation de la collection, syntaxe et phase prepare GitLab CE signalées réussies par l'utilisateur. La sortie du déploiement GitLab CE (HTTP 200, état conteneur) n'a pas été fournie ; ne pas considérer cette phase comme validée. Runner, enregistrement et pipeline sur Proxmox non attestés à ce stade.
 
 L'ancien GitLab Vagrant n'était pas ciblé par ces commandes. Les résultats documentent le commit testé avant les garde-fous ajoutés ensuite. Ces derniers doivent être vérifiés sur le contrôleur avant un nouveau déploiement.
+
+## Préparation du Runner dédié — 17 décembre 2026
+
+VM Debian 13 Trixie, hostname Gitlab-runner1, IP 10.2.1.24/24. Le passage de DHCP à IP statique avait laissé deux IPv4 sur ens18 ; le redémarrage a confirmé la présence exclusive de l'IP statique et d'une route par défaut correcte. Le DNS a dû être renseigné à nouveau après redémarrage ; résolution Debian confirmée. Date et heure locales/UTC cohérentes après redémarrage, NTP inactif (synchronisation durable à rétablir). Compte humain git-runner1 : sudo confirmé par `sudo whoami` → root. Bootstrap Ansible, Docker, déploiement et enregistrement du Runner non encore attestés. Le serveur GitLab CE existant n'est pas modifié par la préparation de cette VM.

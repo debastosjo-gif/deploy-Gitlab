@@ -8,9 +8,9 @@
 
 Construire un environnement reproductible, modulaire et administrable par Ansible sans intervention manuelle sur le serveur cible. Les paramètres sont séparés de la logique, les versions des cinq paquets Docker sont sélectionnées explicitement et protégées contre les mises à jour non planifiées. Aucun tag `latest` n'est prévu.
 
-Pour déployer la même pile sur la VM Debian déjà créée sous Proxmox depuis le contrôleur `debian1`, suivre **exclusivement** le [guide Proxmox](proxmox/README.md). Ne jamais exécuter `vagrant provision gitlab` pour cibler Proxmox : cette commande agit sur le GitLab Vagrant local.
+Pour déployer la même pile sur les VM Debian déjà créées sous Proxmox depuis le contrôleur `debian1`, suivre **exclusivement** le [guide Proxmox](proxmox/README.md). Ne jamais exécuter `vagrant provision gitlab` pour cibler Proxmox : cette commande agit sur le GitLab Vagrant local.
 
-Sur cette branche, l'inventaire par défaut est vide par sécurité. Toutes les commandes du lab local ci-dessous spécifient `-i inventory/hosts.yml --limit gitlab` (ou le groupe pour les commandes ad hoc).
+Sur cette branche, l'inventaire par défaut est vide par sécurité. `docker_hosts` regroupe les serveurs et Runners, `gitlab_servers` cible GitLab CE et `gitlab_runners` cible les Runners. Dans le lab Vagrant, la même VM `gitlab` appartient aux deux groupes ; dans Proxmox, ils sont séparés. Toutes les commandes du lab local ci-dessous spécifient `-i inventory/hosts.yml --limit gitlab` (ou le groupe pour les commandes ad hoc).
 
 ## Architecture
 
@@ -56,7 +56,9 @@ lab-gitlab/
 │   ├── proxmox.yml
 │   ├── group_vars/
 │   │   ├── all.yml
-│   │   └── gitlab_servers.yml
+│   │   ├── docker_hosts.yml
+│   │   ├── gitlab_servers.yml
+│   │   └── gitlab_runners.yml
 │   └── host_vars/gitlab.yml
 ├── roles/
 │   ├── docker_engine/
@@ -72,7 +74,7 @@ lab-gitlab/
 │       ├── defaults/main.yml
 │       ├── tasks/{main,versions,job_versions,prepare,deploy,register}.yml
 │       └── templates/{compose.yml,registration.toml}.j2
-├── proxmox/{README.md,bootstrap.yml,preflight.yml,deployer.sh}
+├── proxmox/ (guide, bootstrap et précontrôles serveur/Runner)
 ├── examples/test-docker-runner/.gitlab-ci.yml
 └── docs/validation.md
 ```
@@ -130,7 +132,7 @@ Versions sélectionnées lors du TP du 25 novembre 2026 (canal stable du dépôt
 | docker-buildx-plugin | `0.39.1-1~debian.13~trixie` |
 | docker-compose-plugin | `5.8.0-1~debian.13~trixie` |
 
-Les versions sont dans `inventory/group_vars/gitlab_servers.yml`, et non dans les tâches. Si une version n'est plus disponible, sélectionner une nouvelle combinaison explicitement après découverte et simulation.
+Les versions Docker sont dans `inventory/group_vars/docker_hosts.yml`, et non dans les tâches. Si une version n'est plus disponible, sélectionner une nouvelle combinaison explicitement après découverte et simulation.
 
 ```bash
 ansible-playbook -i inventory/hosts.yml --limit gitlab docker.yml --tags install

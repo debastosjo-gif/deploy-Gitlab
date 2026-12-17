@@ -1,6 +1,14 @@
 # GitLab sur Proxmox — procédure isolée
 
-Contrôleur : compte `ansible` sur `debian1`. Cible : Debian 13 Trixie `gitlab_proxmox`, adresse `10.2.1.23/24`. L'inventaire Ansible utilise l'adresse sans préfixe.
+Contrôleur : compte `ansible` sur `debian1`. Cibles Debian 13 Trixie : `gitlab_proxmox` (`10.2.1.23/24`) et `gitlab_runner1` (`10.2.1.24/24`). Les inventaires utilisent l'adresse sans préfixe.
+
+| Groupe Ansible | Hôte | Fonction |
+|---|---|---|
+| `gitlab_servers` | `gitlab_proxmox` | GitLab CE et import des comptes |
+| `gitlab_runners` | `gitlab_runner1` | Runner Docker dédié |
+| `docker_hosts` | Les deux | Docker Engine, toujours limiter à la cible souhaitée |
+
+Le Runner se connecte à `http://10.2.1.23:8929`, pas à sa propre IP. Le lab Vagrant conserve une seule VM pour les deux fonctions. Aucune migration ni suppression de conteneur existant n'est effectuée automatiquement.
 
 **Ne jamais lancer `vagrant provision gitlab`, `vagrant up --provision` ou un playbook avec l'inventaire du laboratoire local pour déployer Proxmox.** Le GitLab Vagrant est une autre VM. L'inventaire par défaut de cette branche est volontairement vide. Choisir explicitement l'inventaire et la limite dans chaque commande. Ne pas réutiliser les secrets ou les données du GitLab local.
 
@@ -46,9 +54,9 @@ ansible-inventory -i inventory/proxmox.yml --graph
 ip route get 10.2.1.23
 ```
 
-Si ce clone séparé existe déjà, utiliser `cd ~/lab-gitlab-proxmox && git pull --ff-only` à la place du clone. Ne pas réécrire le projet local `~/lab-gitlab`. Le graphe doit contenir uniquement `gitlab_proxmox` dans le groupe `gitlab_servers`. Vérifier que le fichier de configuration Ansible est celui de ce clone. La présence d'une route ne garantit pas la connexion SSH.
+Si ce clone séparé existe déjà, utiliser `cd ~/lab-gitlab-proxmox && git pull --ff-only` à la place du clone. Ne pas réécrire le projet local `~/lab-gitlab`. Le graphe doit contenir uniquement `gitlab_proxmox` dans `gitlab_servers` et `gitlab_runner1` dans `gitlab_runners`, tous deux sous `docker_hosts`. Vérifier que le fichier de configuration Ansible est celui de ce clone. La présence d'une route ne garantit pas la connexion SSH.
 
-## 3. Bootstrap de la cible (si le compte ansible n'existe pas)
+## 3. Bootstrap du serveur GitLab CE (si le compte ansible n'existe pas)
 
 Sur la cible, utiliser le compte administrateur existant. Si SSH root est bloqué (cas du TP), **ne pas activer SSH root**. Utiliser un compte humain d'administration ayant sudo ; sur la VM du TP c'était un compte local appelé `gitlab`. Ne pas donner sudo à un compte de service. Si besoin, depuis une console root, installer sudo et ajouter le compte d'administration au groupe sudo, puis ouvrir une nouvelle session et vérifier `sudo whoami`.
 
@@ -93,7 +101,7 @@ ansible-playbook -i inventory/proxmox.yml --limit gitlab_proxmox docker.yml --sy
 ansible-playbook -i inventory/proxmox.yml --limit gitlab_proxmox docker.yml --tags repository,versions
 ```
 
-Le second playbook configure APT et affiche les versions ; il n'installe pas Docker Engine. Vérifier les versions épinglées dans `inventory/group_vars/gitlab_servers.yml`. Si l'une est indisponible, arrêter et choisir explicitement une combinaison compatible. Ne pas remplacer par latest.
+Le second playbook configure APT et affiche les versions ; il n'installe pas Docker Engine. Vérifier les versions épinglées dans `inventory/group_vars/docker_hosts.yml`. Si l'une est indisponible, arrêter et choisir explicitement une combinaison compatible. Ne pas remplacer par latest.
 
 ```bash
 ansible-playbook -i inventory/proxmox.yml --limit gitlab_proxmox docker.yml --tags install
@@ -112,23 +120,60 @@ curl -I http://10.2.1.23:8929/users/sign_in
 
 La phase prepare génère et valide Compose ; deploy démarre GitLab et attend la page de connexion. Le premier démarrage peut prendre plusieurs minutes. Les digests épinglés doivent rester disponibles. Vérifier le conteneur et ses journaux si le contrôle HTTP échoue. Accéder à http://10.2.1.23:8929 ; compte initial root, mot de passe initial à récupérer localement sur la VM dans `/opt/gitlab/config/initial_root_password` sans le partager, puis le changer.
 
-Déployer le Runner séparément :
+Alternative automatisée pour le serveur CE uniquement : `bash proxmox/deployer.sh`. Le script vérifie la cible, affiche le rapport de précontrôle, installe la collection, vérifie la syntaxe, puis demande une confirmation avant déploiement. L'option `--yes` est réservée à une exécution non interactive après examen explicite du rapport. En cas de reprise partielle, préférer les étapes ci-dessus.
+
+## 5. Déployer un Runner dédié (10.2.1.24)
+
+Ne pas relancer le déploiement de GitLab CE pour ajouter un Runner. Si un Runner avait déjà été installé sur le serveur CE, ne pas le supprimer ni le désenregistrer automatiquement : examiner son état et planifier sa migration séparément.
+
+Sur la VM Runner, préparer IP fixe, route, DNS, horloge, Python 3, SSH et sudo. Sur debian1, dans le clone séparé, vérifier le réseau depuis le compte ansible :
 
 ```bash
-ansible-playbook -i inventory/proxmox.yml --limit gitlab_proxmox gitlab-runner.yml --syntax-check
-ansible-playbook -i inventory/proxmox.yml --limit gitlab_proxmox gitlab-runner.yml --tags prepare,deploy
+ip route get 10.2.1.24
+ssh git-runner1@10.2.1.24 'hostname; cat /etc/os-release'
 ```
 
-Alternative automatisée : `bash proxmox/deployer.sh`. Le script vérifie la cible, affiche le rapport de précontrôle, installe la collection, vérifie la syntaxe, puis demande une confirmation avant déploiement. L'option `--yes` est réservée à une exécution non interactive après examen explicite du rapport. En cas de reprise partielle, préférer les étapes ci-dessus.
+Vérifier l'empreinte SSH avec la console du Runner avant de l'accepter. Le compte administratif initial du TP est `git-runner1` avec sudo (test `sudo whoami` → root). Bootstrap :
 
-## 5. Enregistrer le Runner et importer les comptes
+```bash
+ansible-playbook -i inventory/proxmox.yml --limit gitlab_runner1 proxmox/runner-bootstrap.yml -e ansible_user=git-runner1 --ask-pass --ask-become-pass
+ansible -i inventory/proxmox.yml gitlab_runner1 -m ping
+ansible -i inventory/proxmox.yml gitlab_runner1 -b -m command -a 'id -u'
+ansible-playbook -i inventory/proxmox.yml --limit gitlab_runner1 proxmox/runner-preflight.yml
+```
 
-Créer le Runner avec le tag `docker` dans cette nouvelle instance GitLab. Dans un Vault dédié à cette cible, définir `runner_auth_token` avec son jeton `glrt-…`.
+Le bootstrap et le précontrôle imposent un seul Runner dédié ; le hostname doit correspondre à l'alias Ansible après remplacement des underscores par des tirets, sans distinction de casse (ex. `gitlab_runner1` → `Gitlab-runner1`). Examiner les ressources, le stockage, l'heure, les ports et les données existantes. Dimensionner le Runner selon la charge des pipelines.
+
+Installer Docker exclusivement sur le Runner :
+
+```bash
+ansible-playbook -i inventory/proxmox.yml --limit gitlab_runner1 docker.yml --syntax-check
+ansible-playbook -i inventory/proxmox.yml --limit gitlab_runner1 docker.yml --list-hosts
+ansible-playbook -i inventory/proxmox.yml --limit gitlab_runner1 docker.yml --tags repository,versions
+ansible-playbook -i inventory/proxmox.yml --limit gitlab_runner1 docker.yml --tags install
+ansible -i inventory/proxmox.yml gitlab_runner1 -b -m shell -a 'docker version; docker compose version; docker buildx version; apt-mark showhold; systemctl is-active docker'
+```
+
+Vérifier l'accès au serveur CE depuis le Runner (HTTP 200 attendu) et déployer :
+
+```bash
+ansible -i inventory/proxmox.yml gitlab_runner1 -m ansible.builtin.uri -a 'url=http://10.2.1.23:8929/users/sign_in status_code=200'
+ansible-galaxy collection install -r requirements.yml
+ansible-playbook -i inventory/proxmox.yml --limit gitlab_runner1 gitlab-runner.yml --syntax-check
+ansible-playbook -i inventory/proxmox.yml --limit gitlab_runner1 gitlab-runner.yml --list-hosts
+ansible-playbook -i inventory/proxmox.yml --limit gitlab_runner1 gitlab-runner.yml --tags prepare,deploy
+```
+
+Le Runner doit être enregistré ensuite ; le conteneur seul ne suffit pas pour exécuter des jobs CI. Pour ajouter un autre Runner, déclarer un hôte unique sous `gitlab_runners.hosts` avec son IP, sa description et les options SSH ; suivre la même procédure avec son alias, son compte initial et son propre jeton. L'URL du serveur GitLab est héritée du groupe.
+
+## 6. Enregistrer le Runner et importer les comptes
+
+Créer le Runner avec le tag `docker` dans cette nouvelle instance GitLab. Dans un Vault dédié à ce Runner, définir `runner_auth_token` avec son jeton `glrt-…`.
 
 ```bash
 install -d -m 700 secrets
-ansible-vault create secrets/runner-proxmox.yml
-ansible-playbook -i inventory/proxmox.yml --limit gitlab_proxmox gitlab-runner.yml --tags register --ask-vault-pass -e @secrets/runner-proxmox.yml
+ansible-vault create secrets/runner1-proxmox.yml
+ansible-playbook -i inventory/proxmox.yml --limit gitlab_runner1 gitlab-runner.yml --tags register --ask-vault-pass -e @secrets/runner-proxmox.yml
 ```
 
 Pour la promotion, préparer `secrets/promo.csv` et exporter le jeton administrateur de **cette instance** selon la [procédure CSV](../README.md#importer-les-comptes-de-la-promo-depuis-un-csv), sans utiliser ses commandes Vagrant. Sans SMTP, ajouter `-e promo_send_email=false` aux commandes suivantes.

@@ -16,7 +16,7 @@ ansible-inventory -i "$inv" --host "$target" | python3 -c 'import json,sys; v=js
 ansible-playbook -i "$inv" --limit "$target" proxmox/preflight.yml
 ansible-galaxy collection install -r requirements.yml
 
-for playbook in docker.yml gitlab.yml gitlab-runner.yml; do
+for playbook in docker.yml gitlab.yml; do
     ansible-playbook -i "$inv" --limit "$target" "$playbook" --syntax-check
 done
 
@@ -29,4 +29,3 @@ fi
 
 ansible-playbook -i "$inv" --limit "$target" docker.yml --tags repository,versions,install
 ansible-playbook -i "$inv" --limit "$target" gitlab.yml --tags prepare,deploy,verify
-ansible-playbook -i "$inv" --limit "$target" gitlab-runner.yml --tags prepare,deploy

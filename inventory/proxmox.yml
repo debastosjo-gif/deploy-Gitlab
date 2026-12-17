@@ -1,8 +1,18 @@
 ---
 all:
   children:
-    gitlab_servers:
-      hosts:
-        gitlab_proxmox:
-          ansible_host: 10.2.1.23
-          ansible_ssh_common_args: "-o StrictHostKeyChecking=yes -o IdentitiesOnly=yes"
+    docker_hosts:
+      children:
+        gitlab_servers:
+          hosts:
+            gitlab_proxmox:
+              ansible_host: 10.2.1.23
+              ansible_ssh_common_args: "-o StrictHostKeyChecking=yes -o IdentitiesOnly=yes"
+        gitlab_runners:
+          vars:
+            runner_gitlab_url: "http://10.2.1.23:8929"
+          hosts:
+            gitlab_runner1:
+              ansible_host: 10.2.1.24
+              ansible_ssh_common_args: "-o StrictHostKeyChecking=yes -o IdentitiesOnly=yes"
+              runner_description: "AFPA Docker Runner 1"
